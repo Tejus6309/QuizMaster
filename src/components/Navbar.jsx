@@ -72,7 +72,7 @@ export default function Navbar() {
   const userInitials = getInitials(user?.user_metadata?.full_name, user?.email)
 
   return (
-    <nav className="qm-navbar">
+    <nav className="qm-navbar" aria-label="Main navigation">
       <div className="qm-navbar__container">
         {/* Logo / Brand */}
         <Link to="/" className="qm-navbar__brand">
@@ -88,7 +88,7 @@ export default function Navbar() {
         <div className="qm-navbar__links">
           <Link to="/" className={'qm-navbar__link ' + (location.pathname === '/' ? 'qm-navbar__link--active' : '')}>Home</Link>
           <Link to="/explore" className={'qm-navbar__link ' + (location.pathname === '/explore' ? 'qm-navbar__link--active' : '')}>Explore quizzes</Link>
-          <Link to="/setup" className={'qm-navbar__link ' + (location.pathname === '/setup' ? 'qm-navbar__link--active' : '')}>Challenge Setup</Link>
+          <Link to="/setup" className={'qm-navbar__link ' + (location.pathname === '/setup' ? 'qm-navbar__link--active' : '')}>Quiz Setup</Link>
           <Link
             to="/dashboard"
             className={`qm-navbar__link ${user && location.pathname === '/dashboard' ? 'qm-navbar__link--active' : ''}`}
