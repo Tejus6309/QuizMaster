@@ -145,7 +145,7 @@ export default function Navbar() {
                       <span className="qm-dropdown-menu__user-name">{userName}</span>
                       <span className="qm-dropdown-menu__user-email">{user.email}</span>
                       <div className="qm-dropdown-menu__badges">
-                        <span className="auth-type-badge auth-type-badge--mysql">
+                        <span className="auth-type-badge auth-type-badge--supabase">
                           Active Scholar
                         </span>
                       </div>

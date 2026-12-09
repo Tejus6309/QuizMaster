@@ -9,4 +9,4 @@ QuizMaster uses Supabase PostgreSQL through the HTTPS Data API.
 
 The schema creates five account-scoped tables: learners, sessions, questions (including bookmarks), attempts (immutable question snapshots and answers), and collections. Row-level security is enabled and browser roles have no direct table privileges; the same-origin application API checks the account session before making requests. Keep the secret API key on the server only.
 
-The numbered MySQL scripts are retained as historical coursework material. They are not needed for the Supabase deployment. Existing MySQL records are not automatically imported; no original database is deleted.
+Only `supabase.sql` is required. Existing MySQL records are not automatically imported; no original database is deleted.

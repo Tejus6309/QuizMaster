@@ -336,7 +336,7 @@
   text-transform: uppercase;
 }
 
-.auth-type-badge--mysql {
+.auth-type-badge--supabase {
   background: rgba(36, 227, 148, 0.18);
   color: #047857;
 }
@@ -1387,7 +1387,7 @@
   font-weight: 700;
 }
 
-.auth-type-pill--mysql {
+.auth-type-pill--supabase {
   background: rgba(36, 227, 148, 0.15);
   color: #047857;
 }

@@ -97,7 +97,7 @@ Set the same two Supabase variables in `.env`, then run `npm run dev`. Vite serv
 - The server verifies ownership and computes scores from stored snapshots; conditional updates prevent duplicate submissions.
 - LocalStorage retains only UI preferences.
 
-Existing MySQL data is not automatically migrated. The numbered SQL files are retained for previous DBMS coursework; they are not used by the deployed Supabase application.
+Existing MySQL data is not automatically migrated. This repository now contains only the Supabase database setup; no original database has been deleted.
 
 ## Project structure
 
@@ -141,7 +141,7 @@ GitHub Actions runs these checks on pushes and pull requests.
 
 ## Academic relevance
 
-QuizMaster demonstrates component-based React development, reusable hooks, controlled forms, routing, contextual state, API integration, CRUD operations, responsive design, PostgreSQL relational modeling and JSONB snapshots, and automated testing. For syllabus mapping and presentation preparation, refer to the [FEE-II Viva Guide](FEE-II-VIVA-GUIDE.md).
+QuizMaster demonstrates component-based React development, reusable hooks, controlled forms, routing, contextual state, API integration, CRUD operations, responsive design, PostgreSQL relational modeling and JSONB snapshots, and automated testing.
 
 ---
 

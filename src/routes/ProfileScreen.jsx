@@ -182,7 +182,7 @@ export default function ProfileScreen() {
             </p>
 
             <div className="profile-account-type">
-              <span className="auth-type-pill auth-type-pill--mysql">
+              <span className="auth-type-pill auth-type-pill--supabase">
                 <span>Verified Scholar</span>
               </span>
             </div>
