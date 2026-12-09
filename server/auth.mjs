@@ -6,12 +6,19 @@ import { check, string } from './validate.mjs'
 const derive = promisify(scrypt)
 const maxAge = 7 * 24 * 60 * 60
 const hash = value => createHash('sha256').update(value).digest('hex')
-const tokenFrom = req => req.headers.cookie?.match(/(?:^|;\s*)qm_session=([0-9a-f]{64})(?:;|$)/)?.[1]
+// A new root-scoped cookie avoids conflicts with old path-scoped cookies.
+const cookieName = 'qm_session_v2'
+function tokenFrom(req) {
+  const header = Array.isArray(req.headers.cookie) ? req.headers.cookie.join('; ') : req.headers.cookie
+  const token = header?.match(/(?:^|;\s*)qm_session_v2=([0-9a-f]{64})(?:;|$)/)?.[1]
+    || req.cookies?.[cookieName]
+  return typeof token === 'string' && /^[0-9a-f]{64}$/.test(token) ? token : undefined
+}
 
 function setCookie(res, token, age) {
   const secure = process.env.VERCEL || process.env.COOKIE_SECURE === 'true' ? '; Secure' : ''
   const lifetime = age === undefined ? '' : '; Max-Age=' + age
-  res.setHeader('Set-Cookie', 'qm_session=' + token + '; HttpOnly; SameSite=Lax; Path=/api' + lifetime + secure)
+  res.setHeader('Set-Cookie', cookieName + '=' + token + '; HttpOnly; SameSite=Lax; Path=/' + lifetime + secure)
 }
 
 export function publicLearner(row) {

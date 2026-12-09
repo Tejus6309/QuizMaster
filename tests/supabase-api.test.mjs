@@ -77,14 +77,17 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     let data
     const res={statusCode:200,setHeader:(key,value)=>{headers[key.toLowerCase()]=value},end:value=>{data=JSON.parse(value)}}
     await handler(req,res)
-    return {status:res.statusCode,data,cookie:headers['set-cookie']?.split(';')[0]}
+    return {status:res.statusCode,data,cookie:headers['set-cookie']?.split(';')[0],setCookie:headers['set-cookie']}
   }
   try {
     assert.deepEqual((await api('/api/handler?__qm_route=health')).data,{ok:true,database:'supabase'})
     assert.equal((await api('/api/history')).status,401)
     const signup=await api('/api/auth/signup','POST',{fullName:'Test Student',email:'student@example.com',password:'example123'})
     assert.equal(signup.status,200)
-    assert.ok(signup.cookie)
+    assert.match(signup.cookie, /^qm_session_v2=[0-9a-f]{64}$/)
+    assert.match(signup.setCookie, /; HttpOnly; SameSite=Lax; Path=\/;/)
+    assert.equal((await api('/api/auth/me')).data.user,null)
+    assert.equal((await api('/api/auth/me','GET',undefined,signup.cookie.replace('qm_session_v2','qm_session'))).data.user,null)
     assert.equal(signup.data.user.email,'student@example.com')
     assert.ok(!('password_hash' in signup.data.user))
     assert.equal((await api('/api/auth/signup','POST',{fullName:'Test Student',email:'student@example.com',password:'example123'})).status,409)
@@ -92,6 +95,7 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     const login=await api('/api/auth/login','POST',{email:'student@example.com',password:'example123'})
     assert.equal(login.data.user.id,signup.data.user.id)
     const cookie=login.cookie
+    assert.equal((await api('/api/handler?__qm_route=auth/me','GET',undefined,'qm_session=old; '+cookie)).data.user.email,'student@example.com')
     assert.equal((await api('/api/auth/me','GET',undefined,cookie)).data.user.email,'student@example.com')
     const custom={question:'What is 2 + 2?',category:'math',difficulty:'easy',options:[{opt:'4',isCorrect:true},{opt:'5',isCorrect:false}]}
     const created=await api('/api/custom','POST',custom,cookie)
@@ -114,7 +118,8 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     assert.equal((await api('/api/history','GET',undefined,second.cookie)).data.length,0)
     assert.equal((await api('/api/custom/'+question.id,'DELETE',undefined,cookie)).data.customQuestions.length,0)
     assert.equal((await api('/api/history','DELETE',undefined,cookie)).data.length,0)
-    await api('/api/auth/logout','POST',undefined,cookie)
+    const signedOut=await api('/api/auth/logout','POST',undefined,cookie)
+    assert.match(signedOut.setCookie, /^qm_session_v2=; HttpOnly; SameSite=Lax; Path=\/; Max-Age=0/)
     assert.equal((await api('/api/auth/me','GET',undefined,cookie)).data.user,null)
   } finally {
     globalThis.fetch=original

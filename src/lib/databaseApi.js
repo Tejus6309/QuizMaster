@@ -6,6 +6,7 @@ export async function databaseRequest(path, method = 'GET', payload, options = {
     response = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
+      cache: 'no-store',
       ...(payload === undefined ? {} : {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -17,6 +18,9 @@ export async function databaseRequest(path, method = 'GET', payload, options = {
   }
   const data = await response.json().catch(() => null)
   if (!response.ok || data === null) {
+    if (response.status === 401 && !path.startsWith('/auth/') && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('quizmaster-session-expired'))
+    }
     throw new Error(data?.error || 'The database service is unavailable. Please try again.')
   }
   return data

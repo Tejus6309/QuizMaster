@@ -8,6 +8,11 @@ export function useDatabaseAuth() {
 
   useEffect(() => {
     let active = true
+    const expireSession = () => {
+      setUser(null)
+      setAuthError('Your session has ended. Please sign in again.')
+    }
+    window.addEventListener('quizmaster-session-expired', expireSession)
     databaseRequest('/auth/me').then(({ user: current }) => {
       if (active) setUser(current)
     }).catch((error) => {
@@ -15,13 +20,25 @@ export function useDatabaseAuth() {
     }).finally(() => {
       if (active) setLoading(false)
     })
-    return () => { active = false }
+    return () => {
+      active = false
+      window.removeEventListener('quizmaster-session-expired', expireSession)
+    }
   }, [])
 
   async function authenticate(path, payload, method = 'POST') {
     setAuthError(null)
     try {
-      const { user: current } = await databaseRequest(path, method, payload)
+      let { user: current } = await databaseRequest(path, method, payload)
+      // A successful credential check is not enough: the browser must return the session cookie.
+      if (path === '/auth/login' || path === '/auth/signup') {
+        const { user: verified } = await databaseRequest('/auth/me')
+        if (!verified || verified.id !== current?.id) {
+          setUser(null)
+          throw new Error('Could not establish your login session. Allow cookies for QuizMaster and sign in again.')
+        }
+        current = verified
+      }
       setUser(current)
       return { success: true, user: current, needsConfirmation: false }
     } catch (error) {
