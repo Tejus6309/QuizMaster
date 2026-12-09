@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { validateRegistration } from '../utils/registration.js'
 import { useAuth } from '../context/AuthContext.jsx'
-import { Brain, Mail, Lock, User, Eye, EyeOff, ArrowRight, Trophy, Flame, CheckCircle2 } from '../components/icons/Icons.jsx'
+import { Brain, Mail, Lock, User, Eye, EyeOff, ArrowRight, Trophy, Flame } from '../components/icons/Icons.jsx'
 
 // Reusable controlled input, with an optional password visibility button.
 function AuthField({ label, name, icon: Icon, onChange, secret, ...props }) {
@@ -70,7 +70,7 @@ export default function AuthScreen({ defaultMode = 'login' }) {
     setAuthError(null)
   }
 
-  // Use the existing MySQL authentication functions and validation.
+  // Use the existing Supabase authentication functions and validation.
   async function handleSubmit(e) {
     e.preventDefault()
     setFeedback(null)

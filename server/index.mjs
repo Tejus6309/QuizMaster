@@ -1,5 +1,4 @@
-import { pool, one } from './db.mjs'
-import { credentials, currentLearner, logout, profile, publicLearner } from './auth.mjs'
+import { credentials, currentLearner, logout, profile, publicLearner, health } from './auth.mjs'
 import { collections } from './collections.mjs'
 import { bookmark, customQuestion, deck, removeBookmark } from './catalog.mjs'
 import { abandon, finishAttempt, history, removeHistory, startAttempt } from './attempts.mjs'
@@ -37,8 +36,7 @@ async function dispatch(req, res) {
       'This request came from a different site.', 403)
   }
   if (resource === 'health' && !entry && method === 'GET') {
-    await one(pool, 'SELECT 1 FROM Category LIMIT 1')
-    return { ok: true }
+    return health()
   }
   if (resource === 'auth' && !action) {
     if (entry === 'login' && method === 'POST') return credentials(await body(req), res, false)

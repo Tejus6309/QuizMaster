@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const unitFile = fileURLToPath(new URL('./unit.test.mjs', import.meta.url))
 const jestFile = fileURLToPath(new URL('./node_modules/jest/bin/jest.js', import.meta.url))
 
-const unit = spawnSync(process.execPath, ['--test', unitFile], { stdio: 'inherit' })
+const unit = spawnSync(process.execPath, ['--test', unitFile, fileURLToPath(new URL('./supabase-api.test.mjs', import.meta.url))], { stdio: 'inherit' })
 if (unit.status !== 0) process.exit(unit.status ?? 1)
 
 if (!existsSync(jestFile)) {

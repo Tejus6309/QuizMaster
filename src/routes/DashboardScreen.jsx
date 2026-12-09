@@ -58,7 +58,7 @@ function GlobeIcon({ className = '' }) {
 
 /**
  * Mini Project: Interactive Analytics & Learning Dashboard
- * Backed by MySQL
+ * Backed by Supabase
  */
 export default function DashboardScreen({ onStartCustomQuiz }) {
   const { user } = useAuth()
@@ -80,7 +80,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
     if (!silent) setIsSyncing(true)
     try {
       const res = await refreshDatabaseHistory(user)
-      if (!silent) showToast(res.success ? 'Dashboard refreshed from MySQL.' : res.error, res.success ? 'success' : 'error')
+      if (!silent) showToast(res.success ? 'Dashboard refreshed from Supabase.' : res.error, res.success ? 'success' : 'error')
     } finally { if (!silent) setIsSyncing(false) }
   }, [user, showToast])
 
@@ -142,7 +142,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
               className="btn btn--secondary qm-btn-flex"
               onClick={() => refreshHistory(false)}
               disabled={isSyncing}
-              title={'Refresh results from MySQL'}
+              title={'Refresh results from Supabase'}
             >
               <RefreshCw className={isSyncing ? 'spin' : ''} />
               <span>{isSyncing ? 'Refreshing…' : 'Refresh data'}</span>
@@ -338,9 +338,9 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
                   <span className="qm-recent-item__cat">{r.categoryName}</span>
                   <div className="qm-recent-item__top-right">
                     {r.isSynced && (
-                      <span className="qm-cloud-tag" title={'Stored in MySQL'}>
+                      <span className="qm-cloud-tag" title={'Stored in Supabase'}>
                         <CloudCheck className="qm-cloud-tag__icon" />
-                        <span>MySQL</span>
+                        <span>Supabase</span>
                       </span>
                     )}
                     <span className="qm-recent-item__score-badge">{r.percentage}%</span>

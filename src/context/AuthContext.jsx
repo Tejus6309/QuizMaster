@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react'
-import { useMysqlAuth } from './useMysqlAuth.js'
+import { useDatabaseAuth } from './useDatabaseAuth.js'
 
 const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
-  const value = useMysqlAuth()
+  const value = useDatabaseAuth()
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

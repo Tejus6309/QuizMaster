@@ -51,7 +51,7 @@ export default function HistoryScreen({ onHome }) {
       if (!res.success && !isSilent && res.error) showToast(res.error, 'error')
       if (res.success && !isSilent) {
         showToast(
-          'History refreshed from MySQL.',
+          'History refreshed from Supabase.',
           'success'
         )
       }
@@ -199,7 +199,7 @@ export default function HistoryScreen({ onHome }) {
             style={{ marginLeft: 'auto' }}
             onClick={() => handleSync(false)}
             disabled={isSyncing}
-            title={'Refresh history from MySQL'}
+            title={'Refresh history from Supabase'}
           >
             <RefreshCw className={isSyncing ? 'spin' : ''} style={{ width: '13px', height: '13px' }} />
             <span>{isSyncing ? 'Refreshing...' : 'Refresh data'}</span>

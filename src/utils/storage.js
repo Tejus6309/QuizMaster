@@ -1,4 +1,4 @@
-import { databaseRequest } from '../lib/mysqlApi.js'
+import { databaseRequest } from '../lib/databaseApi.js'
 
 const databaseHistory = new Map()
 const historyRequests = new Map()

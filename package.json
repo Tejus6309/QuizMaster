@@ -1,5 +1,5 @@
 {
-  "name": "quizmaster-mysql",
+  "name": "quizmaster-supabase",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,14 +10,13 @@
     "preview": "vite preview",
     "test:setup": "npm --prefix tests install",
     "test": "node tests/run-tests.mjs",
-    "test:unit": "node --test tests/unit.test.mjs",
+    "test:unit": "node --test tests/unit.test.mjs tests/supabase-api.test.mjs",
     "test:ui": "npm --prefix tests test"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.19.0",
     "canvas-confetti": "^1.9.4",
-    "mysql2": "^3.26.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.2",

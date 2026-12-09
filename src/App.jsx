@@ -8,7 +8,7 @@ import NotFound from './routes/NotFound.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { useQuizStore } from './store/useQuizStore.js'
 import { useToast } from './context/ToastContext.jsx'
-import { mysqlEnabled } from './lib/mysqlApi.js'
+import { databaseEnabled } from './lib/databaseApi.js'
 import { rememberDatabaseResult, refreshDatabaseHistory } from './utils/storage.js'
 import { Brain } from './components/icons/Icons.jsx'
 
@@ -80,7 +80,7 @@ export default function App() {
   // Sync user scoped storage in Zustand on auth change
   useEffect(() => {
     initUserSession(user?.id)
-    if (mysqlEnabled && user) {
+    if (databaseEnabled && user) {
       refreshDatabaseHistory(user).then((result) => {
         if (!result.success && result.error) showToast(result.error, 'error')
       })
@@ -99,7 +99,7 @@ export default function App() {
   }, [navigate])
 
   const handleFinish = useCallback((quizResult) => {
-    if (mysqlEnabled && quizResult?.savedResult && user) {
+    if (databaseEnabled && quizResult?.savedResult && user) {
       quizResult = { ...quizResult, savedResult: rememberDatabaseResult(user.id, quizResult.savedResult) }
     }
     setResult(quizResult)

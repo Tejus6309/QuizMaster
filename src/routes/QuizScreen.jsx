@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useQuestionBank } from '../hooks/useQuestionBank.js'
 import { useDatabaseAttempt } from '../hooks/useDatabaseAttempt.js'
-import { mysqlEnabled } from '../lib/mysqlApi.js'
+import { databaseEnabled } from '../lib/databaseApi.js'
 import { useQuizTimer } from '../hooks/useQuizTimer.js'
 import QuestionCard from '../components/QuestionCard.jsx'
 import QuestionPalette from '../components/QuestionPalette.jsx'
@@ -53,7 +53,7 @@ export default function QuizScreen({ config, onFinish }) {
     const finalAnswers = questions.map((_, i) => (answers[i] !== undefined ? answers[i] : null))
     let savedResult
     try {
-      if (mysqlEnabled) savedResult = await submit(finalAnswers, timings.current)
+      if (databaseEnabled) savedResult = await submit(finalAnswers, timings.current)
     } catch (error) {
       setFinishError(error.message)
       submittingRef.current = false

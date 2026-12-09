@@ -1,0 +1,8 @@
+{
+  "framework": "vite",
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/handler?__qm_route=$1" },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}

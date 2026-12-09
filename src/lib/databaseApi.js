@@ -1,4 +1,4 @@
-export const mysqlEnabled = true
+export const databaseEnabled = true
 
 export async function databaseRequest(path, method = 'GET', payload, options = {}) {
   let response

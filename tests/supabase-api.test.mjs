@@ -1,0 +1,125 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Readable } from 'node:stream'
+import { randomUUID } from 'node:crypto'
+import { eq } from '../server/db.mjs'
+import { grade } from '../server/attempts.mjs'
+import { normalize } from '../server/catalog.mjs'
+import handler from '../api/handler.mjs'
+
+test('PostgREST string filter quotes special characters', () => {
+  assert.equal(eq('a,b'), 'eq."a,b"')
+  assert.equal(eq(42), 'eq.42')
+})
+test('server validates submitted answers and computes score', () => {
+  const snapshot = [{questionId: 1, optionNos: [2,1], correctOption: 2}, {questionId: 2, optionNos: [1,2], correctOption: 1}]
+  const answer = {questionId:1,optionNo:2,secondsUsed:5,offset:5}
+  assert.deepEqual(grade(snapshot,[answer],10),{correct:1,incorrect:0,skipped:1,total:2,percentage:50,accuracy:100})
+  assert.throws(()=>grade(snapshot,[answer,answer],10), /more than one answer/)
+  assert.throws(()=>grade(snapshot,[{...answer,questionId:3}],10), /assigned question/)
+  assert.throws(()=>grade(snapshot,[{...answer,secondsUsed:21}],30), /question time/)
+})
+test('custom question requires exactly one correct option', () => {
+  assert.throws(()=>normalize({question:'Q', options:[{opt:'a',isCorrect:true},{opt:'b',isCorrect:true}]},'CUSTOM'), /exactly one/)
+})
+
+test('Vercel API lifecycle with an isolated mock Supabase Data API', async () => {
+  const original = globalThis.fetch
+  const prior = [process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY]
+  process.env.SUPABASE_URL = 'https://example.supabase.co'
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test'
+  const tables = Object.fromEntries(['learners','sessions','questions','attempts','collections'].map(name=>['qm_'+name,[]]))
+  let next = 1
+  const matches = (row,key,value) => {
+    if (key === 'or') return row.bookmarked || row.item?.source === 'CUSTOM'
+    if (['select','order','limit','offset','on_conflict'].includes(key)) return true
+    const [op,...rest] = value.split('.')
+    const raw = rest.join('.')
+    const expected = raw.startsWith('"') ? JSON.parse(raw) : raw
+    if (op === 'eq') return String(row[key]) === String(expected)
+    if (op === 'lte') return String(row[key]) <= expected
+    if (op === 'gt') return String(row[key]) > expected
+    throw Error('Unknown filter '+value)
+  }
+  globalThis.fetch = async (url,options) => {
+    assert.equal(options.headers.apikey,'sb_secret_test')
+    assert.equal(options.headers.Authorization,undefined)
+    const table = tables[url.pathname.split('/').at(-1)]
+    assert.ok(table)
+    const name = url.pathname.split('/').at(-1)
+    const selected = table.filter(row=>[...url.searchParams].every(([key,value])=>matches(row,key,value)))
+    const payload = options.body ? JSON.parse(options.body) : undefined
+    let result = selected
+    if (options.method === 'POST') {
+      if (url.searchParams.has('on_conflict')) {
+        const keys=url.searchParams.get('on_conflict').split(',')
+        if (table.some(row=>keys.every(key=>row[key]===payload[key]))) return Response.json([])
+      }
+      if (name==='qm_learners' && table.some(row=>row.email===payload.email)) return Response.json({code:'23505'},{status:409})
+      const row={...payload}
+      if (name==='qm_learners') Object.assign(row,{learner_id:next++,registered_on:new Date().toISOString()})
+      if (name==='qm_questions') Object.assign(row,{question_id:next++,active:true,bookmarked:false,source_type:row.item.source})
+      if (name==='qm_attempts') Object.assign(row,{status:'OPEN',started_at:new Date().toISOString()})
+      if (name==='qm_collections') row.collection_id=next++
+      table.push(row);result=[row]
+    } else if(options.method==='PATCH') {
+      selected.forEach(row=>Object.assign(row,payload))
+    } else if(options.method==='DELETE') {
+      selected.forEach(row=>table.splice(table.indexOf(row),1))
+    }
+    if(url.searchParams.has('limit')) result=result.slice(Number(url.searchParams.get('offset')||0),Number(url.searchParams.get('offset')||0)+Number(url.searchParams.get('limit')))
+    return Response.json(result)
+  }
+  async function api(path,method='GET',payload,cookie) {
+    const req=Readable.from(payload===undefined?[]:[Buffer.from(JSON.stringify(payload))])
+    Object.assign(req,{url:path,method,headers:{'content-type':'application/json',...(cookie?{cookie}:{})}})
+    const headers={}
+    let data
+    const res={statusCode:200,setHeader:(key,value)=>{headers[key.toLowerCase()]=value},end:value=>{data=JSON.parse(value)}}
+    await handler(req,res)
+    return {status:res.statusCode,data,cookie:headers['set-cookie']?.split(';')[0]}
+  }
+  try {
+    assert.deepEqual((await api('/api/handler?__qm_route=health')).data,{ok:true,database:'supabase'})
+    assert.equal((await api('/api/history')).status,401)
+    const signup=await api('/api/auth/signup','POST',{fullName:'Test Student',email:'student@example.com',password:'example123'})
+    assert.equal(signup.status,200)
+    assert.ok(signup.cookie)
+    assert.equal(signup.data.user.email,'student@example.com')
+    assert.ok(!('password_hash' in signup.data.user))
+    assert.equal((await api('/api/auth/signup','POST',{fullName:'Test Student',email:'student@example.com',password:'example123'})).status,409)
+    const second=await api('/api/auth/signup','POST',{fullName:'Another Student',email:'other@example.com',password:'example123'})
+    const login=await api('/api/auth/login','POST',{email:'student@example.com',password:'example123'})
+    assert.equal(login.data.user.id,signup.data.user.id)
+    const cookie=login.cookie
+    assert.equal((await api('/api/auth/me','GET',undefined,cookie)).data.user.email,'student@example.com')
+    const custom={question:'What is 2 + 2?',category:'math',difficulty:'easy',options:[{opt:'4',isCorrect:true},{opt:'5',isCorrect:false}]}
+    const created=await api('/api/custom','POST',custom,cookie)
+    assert.equal(created.status,200)
+    const question=created.data.customQuestions[0]
+    assert.ok(question.isCustom)
+    assert.equal((await api('/api/deck','GET',undefined,second.cookie)).data.customQuestions.length,0)
+    assert.equal((await api('/api/cart','POST',{question},cookie)).data.studyCart.length,1)
+    const collection=await api('/api/collections','POST',{title:'My quiz',questionIds:[question.id]},cookie)
+    assert.ok(collection.data.id)
+    assert.equal((await api('/api/collections','GET',undefined,cookie)).data.items.length,1)
+    const run=randomUUID()
+    const start=await api('/api/attempts','POST',{id:run,category:'math',title:'My quiz',mode:'CUSTOM',difficulty:'easy',questions:[question]},cookie)
+    assert.equal(start.status,200)
+    const mapped=start.data.questions[0]
+    assert.equal((await api('/api/attempts/'+run+'/submit','POST',{answers:[]},second.cookie)).status,404)
+    const result=await api('/api/attempts/'+run+'/submit','POST',{answers:[{questionId:mapped.questionId,optionNo:mapped.optionNos[0],offset:0,secondsUsed:0}]},cookie)
+    assert.equal(result.data.percentage,100)
+    assert.equal((await api('/api/history','GET',undefined,cookie)).data.length,1)
+    assert.equal((await api('/api/history','GET',undefined,second.cookie)).data.length,0)
+    assert.equal((await api('/api/custom/'+question.id,'DELETE',undefined,cookie)).data.customQuestions.length,0)
+    assert.equal((await api('/api/history','DELETE',undefined,cookie)).data.length,0)
+    await api('/api/auth/logout','POST',undefined,cookie)
+    assert.equal((await api('/api/auth/me','GET',undefined,cookie)).data.user,null)
+  } finally {
+    globalThis.fetch=original
+    for (const [i,key] of ['SUPABASE_URL','SUPABASE_SECRET_KEY'].entries()) {
+      if(prior[i]===undefined) delete process.env[key];else process.env[key]=prior[i]
+    }
+  }
+})

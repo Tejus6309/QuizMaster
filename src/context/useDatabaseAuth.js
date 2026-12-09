@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { databaseRequest } from '../lib/mysqlApi.js'
+import { databaseRequest } from '../lib/databaseApi.js'
 
-export function useMysqlAuth() {
+export function useDatabaseAuth() {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [authError, setAuthError] = useState(null)

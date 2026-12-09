@@ -66,7 +66,7 @@ export default function CollectionsScreen({ onStart }) {
   }
 
   return <section className="qm-public qm-explore">
-    <div className="qm-public-heading"><div><p className="qm-eyebrow">YOUR PERSONAL QUIZ LIBRARY</p><h1>Manage quizzes</h1><p>Build reusable quizzes from curated and custom questions. Saved in MySQL.</p></div><button className="qm-primary" onClick={()=>{setForm(blank);setSearch('')}}>+ Create quiz</button></div>
+    <div className="qm-public-heading"><div><p className="qm-eyebrow">YOUR PERSONAL QUIZ LIBRARY</p><h1>Manage quizzes</h1><p>Build reusable quizzes from curated and custom questions. Saved in Supabase.</p></div><button className="qm-primary" onClick={()=>{setForm(blank);setSearch('')}}>+ Create quiz</button></div>
     <Link className="qm-secondary" to="/deck/crud">Open Custom Question Studio →</Link>
     {loading && <p className="qm-empty" role="status">Loading collections...</p>}
     {error && <div className="qm-empty" role="alert">{error} <button className="qm-secondary" onClick={reload}>Retry</button></div>}

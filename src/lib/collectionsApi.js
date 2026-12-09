@@ -1,4 +1,4 @@
-import { databaseRequest } from './mysqlApi.js'
+import { databaseRequest } from './databaseApi.js'
 
 export async function collectionRequest(userId, method = 'GET', item) {
   const path = '/collections' + (item?.id && method !== 'POST' ? '/' + encodeURIComponent(item.id) : '')

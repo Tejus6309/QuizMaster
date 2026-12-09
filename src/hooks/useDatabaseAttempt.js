@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { databaseRequest, mysqlEnabled } from '../lib/mysqlApi.js'
+import { databaseRequest, databaseEnabled } from '../lib/databaseApi.js'
 import { categories } from '../data/questionBank.js'
 
 export function useDatabaseAttempt(questions, config) {
@@ -12,7 +12,7 @@ export function useDatabaseAttempt(questions, config) {
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
-    if (!mysqlEnabled || !questions.length) return
+    if (!databaseEnabled || !questions.length) return
     clearTimeout(abandoned.current)
     id.current ||= crypto.randomUUID()
     const currentId = id.current
@@ -68,5 +68,5 @@ export function useDatabaseAttempt(questions, config) {
     return result
   }
 
-  return { ready: !mysqlEnabled || Boolean(attempt), error, retryStart, offset, submit }
+  return { ready: !databaseEnabled || Boolean(attempt), error, retryStart, offset, submit }
 }

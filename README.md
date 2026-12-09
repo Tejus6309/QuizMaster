@@ -4,7 +4,7 @@
 
 [![QuizMaster checks](https://github.com/Tejus6309/QuizMaster/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Tejus6309/QuizMaster/actions/workflows/checks.yml)
 
-QuizMaster is a full-stack, interactive quiz and learning platform built as an **FEE-II academic project**. It combines a responsive React frontend, a Node.js REST API, and MySQL to help learners practice questions, create personalized quizzes, and track their performance over time.
+QuizMaster is a full-stack, interactive quiz and learning platform built as an **FEE-II academic project**. It combines a responsive React frontend, a Node.js REST API, and Supabase PostgreSQL to help learners practice questions, create personalized quizzes, and track their performance over time.
 
 ## Features
 
@@ -32,21 +32,47 @@ The interface uses a **Sand Beige & Deep Teal** color scheme and adapts to deskt
 | Routing | React Router |
 | State management | React Context API, Zustand, React hooks |
 | Backend | Node.js, same-origin REST API |
-| Database | MySQL, mysql2 |
+| Database | Supabase PostgreSQL, HTTPS Data API |
 | External APIs | Open Trivia Database (Axios), GitHub REST API (Fetch) |
 | Testing | Node.js Test Runner, Jest, React Testing Library |
 | Code quality and CI | ESLint, GitHub Actions |
 
-## Getting started
+## Deploy on Vercel with Supabase
 
-### Prerequisites
+### 1. Create the database
 
-- Node.js 24 (recommended, matching the CI environment) and npm
-- MySQL Server 8.0.16 or newer
-- MySQL Workbench or a MySQL command-line client
-- Git
+1. Open [Supabase](https://supabase.com/dashboard) and create a project (a free plan is sufficient for a small demo).
+2. Open **SQL Editor → New query**.
+3. Copy and run the complete [database/supabase.sql](database/supabase.sql). The script creates the tables, foreign keys and access restrictions in one transaction.
+4. In your Supabase project dashboard, copy the **Project URL** and the **Secret API key** (`sb_secret_...`) from **Connect** or **Settings → API Keys**. An older project can use its legacy service-role key instead.
 
-### 1. Clone the repository
+### 2. Configure Vercel
+
+Import this GitHub repository into Vercel and use the Vite framework preset. For your existing Vercel deployment, go to **Project → Settings → Environment Variables** and add:
+
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_URL` | Your Supabase project URL, e.g. `https://YOUR-PROJECT-REF.supabase.co` |
+| `SUPABASE_SECRET_KEY` | Your server-only secret API key |
+| `COOKIE_SECURE` | `true` (optional; automatically enabled on Vercel) |
+
+Select Production (and Preview if you want preview deployments to use this database), then **Redeploy**. Never add a `VITE_` prefix to your secret key or commit it to GitHub.
+
+The included `api/handler.mjs` Vercel Function and `vercel.json` routing expose the same REST endpoints used locally, including registration, login and quiz history. The React SPA also supports refreshing directly on its routes.
+
+### 3. Verify
+
+Open `https://YOUR-DEPLOYMENT.vercel.app/api/health`. A healthy deployment returns:
+
+```json
+{"ok":true,"database":"supabase"}
+```
+
+Register a new test account. Complete a quiz, bookmark a question, create a custom question and save a quiz collection. Log out and log in again to confirm the records persist. Supabase Table Editor shows the `qm_*` tables. A 503 health response means that the environment values, Data API or schema still need attention.
+
+### Run locally
+
+Prerequisites: Node.js 24 recommended, npm, Git and a Supabase project initialized above.
 
 ```bash
 git clone https://github.com/Tejus6309/QuizMaster.git
@@ -54,94 +80,39 @@ cd QuizMaster
 npm ci
 ```
 
-### 2. Set up the MySQL database
-
-Open MySQL Workbench, connect as a database administrator, and execute these SQL files in order:
-
-| File | Purpose |
-| --- | --- |
-| [`database/01-schema.sql`](database/01-schema.sql) | Creates the database, tables, constraints, and indexes. |
-| [`database/02-views.sql`](database/02-views.sql) | Creates database views for reporting and analysis. |
-| [`database/04-saved-quizzes.sql`](database/04-saved-quizzes.sql) | Adds support for saved quiz collections. |
-| [`database/03-sample-data.sql`](database/03-sample-data.sql) | Optional fictional sample records for coursework reports. |
-
-If you already have a working QuizMaster database, do not reset it. Apply the saved-quiz migration if it has not already been applied.
-
-Create a dedicated local database account if you do not have one:
-
-```sql
-CREATE USER 'quizmaster_app'@'localhost' IDENTIFIED BY 'replace-with-your-db-password';
-GRANT SELECT, INSERT, UPDATE, DELETE ON quizmaster.* TO 'quizmaster_app'@'localhost';
-```
-
-### 3. Configure your environment
-
-In PowerShell, run:
+In PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-On Linux or macOS, run `cp .env.example .env` instead.
+Set the same two Supabase variables in `.env`, then run `npm run dev`. Vite serves the frontend and Node API on the same port. Visit the URL shown by Vite.
 
-Edit `.env` using your local database account details:
+## Architecture
 
-```env
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_NAME=quizmaster
-DB_USER=quizmaster_app
-DB_PASSWORD=replace-with-your-db-password
-```
+- React calls the same-origin Node REST API at `/api/*`.
+- The server calls Supabase's Data API over HTTPS. The secret key never reaches the browser.
+- QuizMaster retains its existing account authentication: scrypt password hashes, hashed session tokens and HTTP-only cookies. It does not use Supabase Auth; app accounts appear in `qm_learners`.
+- The Supabase schema uses account-scoped relational tables, JSONB question/answer snapshots, and row-level security. Anonymous and authenticated Supabase roles have no direct access to these tables.
+- The server verifies ownership and computes scores from stored snapshots; conditional updates prevent duplicate submissions.
+- LocalStorage retains only UI preferences.
 
-**Never commit your `.env` file or real database credentials.** The repository includes only the `.env.example` template.
-
-### 4. Start the application
-
-```bash
-npm run dev
-```
-
-Open the local address printed by Vite, usually [http://localhost:5173](http://localhost:5173). Register a new account, sign in, and start a quiz.
-
-Vite runs the React application and the Node.js API on the same port, so a second server terminal is not required. MySQL must be running separately. Visit `/api/health` on the local server to check database connectivity.
-
-> The complete MySQL-backed application is designed to run locally through the included Vite middleware. A static frontend deployment alone does not host the Node API or connect to a local MySQL database; production hosting requires a separately supported API and database configuration.
+Existing MySQL data is not automatically migrated. The numbered SQL files are retained for previous DBMS coursework; they are not used by the deployed Supabase application.
 
 ## Project structure
 
 ```text
 QuizMaster/
-��� src/
-�   ��� components/      # Reusable UI components and icons
-�   ��� context/         # Authentication and toast context
-�   ��� data/            # Curated question bank
-�   ��� hooks/           # Reusable React hooks
-�   ��� lib/             # MySQL and quiz collection API clients
-�   ��� routes/          # Application pages
-�   ��� services/        # External trivia API
-�   ��� store/           # Zustand state
-�   ��� styles/          # Responsive layout and theme
-�   ��� utils/           # Validation, statistics, and storage helpers
-�   ��� App.jsx          # Routes and main application flow
-�   ��� main.jsx         # React entry point
-��� server/              # REST API, authentication, and SQL operations
-��� database/            # Schema, views, sample data, and migrations
-��� tests/               # Unit, integration, and UI tests
-��� public/              # Favicon and background artwork
-��� .github/workflows/   # Continuous integration
-��� .env.example        # Environment variable template
-��� vite.config.js      # Vite configuration and API middleware
-��� package.json        # Dependencies and npm scripts
+  api/                   Vercel Node function
+  server/                API, account sessions, quiz logic, Supabase client
+  database/supabase.sql  PostgreSQL schema and privileges
+  src/                   React components, routes, hooks, state and styling
+  tests/                 Unit, API integration and UI tests
+  public/                Static assets
+  .env.example           Server-side environment template
+  vercel.json            API and SPA routing
+  vite.config.js         Local Vite API middleware
 ```
-
-## Architecture and database
-
-The browser communicates with the Node API through `/api/` routes. Only the server connects to MySQL using parameterized SQL queries. Authentication uses salted password hashing and HTTP-only session cookies; account-specific queries are scoped to the signed-in learner.
-
-The database stores learners, categories, quizzes, questions, answer options, attempts, attempt answers, study cart entries, authentication sessions, and saved quiz collections. Quiz attempts preserve their question snapshots so that historical results remain meaningful when questions are edited.
-
-See the [database setup and verification guide](database/README.md) for additional SQL commands and troubleshooting.
 
 ## Development and verification
 
@@ -170,7 +141,7 @@ GitHub Actions runs these checks on pushes and pull requests.
 
 ## Academic relevance
 
-QuizMaster demonstrates component-based React development, reusable hooks, controlled forms, routing, contextual state, API integration, CRUD operations, responsive design, MySQL relational modeling, and automated testing. For syllabus mapping and presentation preparation, refer to the [FEE-II Viva Guide](FEE-II-VIVA-GUIDE.md).
+QuizMaster demonstrates component-based React development, reusable hooks, controlled forms, routing, contextual state, API integration, CRUD operations, responsive design, PostgreSQL relational modeling and JSONB snapshots, and automated testing. For syllabus mapping and presentation preparation, refer to the [FEE-II Viva Guide](FEE-II-VIVA-GUIDE.md).
 
 ---
 

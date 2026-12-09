@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { databaseRequest } from '../lib/mysqlApi.js'
+import { databaseRequest } from '../lib/databaseApi.js'
 
 let remoteUser = null
 let queue = Promise.resolve()
@@ -47,7 +47,7 @@ export const useQuizStore = create((set, get) => ({
   updateCustomQuestion: (id, fields) => saveDeck(set, '/custom/' + encodeURIComponent(id), 'PUT', fields),
   deleteCustomQuestion: (id) => saveDeck(set, '/custom/' + encodeURIComponent(id), 'DELETE'),
 
-  // Only UI preferences use localStorage; account and quiz records use MySQL.
+  // Only UI preferences use localStorage; account and quiz records use Supabase.
   apiConfig: readPreferences(),
   setQuizSource: (source) => get().setApiConfig({ source }),
   setApiConfig: (partial) => {
