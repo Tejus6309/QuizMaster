@@ -1,4 +1,4 @@
-import { credentials, currentLearner, logout, profile, publicLearner, health } from './auth.mjs'
+import { credentials, currentLearner, logout, profile, publicLearner, health, sessionState } from './auth.mjs'
 import { collections } from './collections.mjs'
 import { bookmark, customQuestion, deck, removeBookmark } from './catalog.mjs'
 import { abandon, finishAttempt, history, removeHistory, startAttempt } from './attempts.mjs'
@@ -42,7 +42,10 @@ async function dispatch(req, res) {
     if (entry === 'login' && method === 'POST') return credentials(await body(req), res, false)
     if (entry === 'signup' && method === 'POST') return credentials(await body(req), res, true)
     if (entry === 'logout' && method === 'POST') return logout(req, res)
-    if (entry === 'me' && method === 'GET') return { user: publicLearner(await currentLearner(req)) }
+    if (entry === 'me' && method === 'GET') {
+      const { learner, status } = await sessionState(req)
+      return { user: publicLearner(learner), sessionStatus: status }
+    }
   }
   const learner = await currentLearner(req)
   check(learner, 'Sign in to continue.', 401)

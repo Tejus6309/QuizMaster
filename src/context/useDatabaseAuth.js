@@ -32,10 +32,16 @@ export function useDatabaseAuth() {
       let { user: current } = await databaseRequest(path, method, payload)
       // A successful credential check is not enough: the browser must return the session cookie.
       if (path === '/auth/login' || path === '/auth/signup') {
-        const { user: verified } = await databaseRequest('/auth/me')
+        const { user: verified, sessionStatus } = await databaseRequest('/auth/me')
         if (!verified || verified.id !== current?.id) {
           setUser(null)
-          throw new Error('Could not establish your login session. Allow cookies for QuizMaster and sign in again.')
+          const messages = {
+            'missing-cookie': 'Your browser did not return the login cookie. Allow cookies for QuizMaster and sign in again.',
+            'unknown-session': 'The login cookie reached the server, but the database could not find its session. Sign in again.',
+            'expired-session': 'Your login session has expired. Sign in again.',
+            'account-unavailable': 'The login session exists, but the account could not be found.',
+          }
+          throw new Error(messages[sessionStatus] || 'Could not establish your login session. Please sign in again.')
         }
         current = verified
       }

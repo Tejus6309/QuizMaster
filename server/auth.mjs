@@ -26,17 +26,32 @@ export function publicLearner(row) {
     created_at: row.registered_on, user_metadata: { full_name: row.full_name } } : null
 }
 
-export async function currentLearner(req) {
+// The SHA-256 hex value is safe to pass directly as a scalar filter.
+const findSession = tokenHash => first('qm_sessions', { token_hash: 'eq.' + tokenHash })
+
+export async function sessionState(req) {
   const token = tokenFrom(req)
-  if (!token) return null
-  const session = await first('qm_sessions', { token_hash: eq(hash(token)), expires_at: 'gt.' + new Date().toISOString() })
-  return session ? first('qm_learners', { learner_id: eq(session.learner_id), select: 'learner_id,email,full_name,registered_on' }) : null
+  if (!token) return { learner: null, status: 'missing-cookie' }
+  const session = await findSession(hash(token))
+  if (!session) return { learner: null, status: 'unknown-session' }
+  const expiry = Date.parse(session.expires_at)
+  if (!Number.isFinite(expiry) || expiry <= Date.now()) return { learner: null, status: 'expired-session' }
+  const learner = await first('qm_learners', { learner_id: eq(session.learner_id), select: 'learner_id,email,full_name,registered_on' })
+  return { learner, status: learner ? 'active' : 'account-unavailable' }
+}
+
+export async function currentLearner(req) {
+  return (await sessionState(req)).learner
 }
 
 async function issue(res, row, remember = true) {
   const token = randomBytes(32).toString('hex')
   await remove('qm_sessions', { expires_at: 'lte.' + new Date().toISOString(), learner_id: eq(row.learner_id) })
-  await insert('qm_sessions', { token_hash: hash(token), learner_id: row.learner_id, expires_at: new Date(Date.now() + maxAge * 1000).toISOString() })
+  const tokenHash = hash(token)
+  await insert('qm_sessions', { token_hash: tokenHash, learner_id: row.learner_id, expires_at: new Date(Date.now() + maxAge * 1000).toISOString() })
+  const saved = await findSession(tokenHash)
+  check(saved && saved.learner_id === row.learner_id && Date.parse(saved.expires_at) > Date.now(),
+    'Supabase did not return the saved login session. Please try again.', 503)
   setCookie(res, token, remember ? maxAge : undefined)
   return { user: publicLearner(row) }
 }
@@ -70,7 +85,7 @@ export async function credentials(body, res, signup) {
 
 export async function logout(req, res) {
   const token = tokenFrom(req)
-  if (token) await remove('qm_sessions', { token_hash: eq(hash(token)) })
+  if (token) await remove('qm_sessions', { token_hash: 'eq.' + hash(token) })
   setCookie(res, '', 0)
   return {}
 }

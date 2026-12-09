@@ -6,6 +6,10 @@ import { data, eq } from '../server/db.mjs'
 import { grade } from '../server/attempts.mjs'
 import { normalize } from '../server/catalog.mjs'
 import handler from '../api/handler.mjs'
+import loginHandler from '../api/auth/login.mjs'
+import signupHandler from '../api/auth/signup.mjs'
+import logoutHandler from '../api/auth/logout.mjs'
+import meHandler from '../api/auth/me.mjs'
 
 test('PostgREST string filter quotes special characters', () => {
   assert.equal(eq('a,b'), 'eq."a,b"')
@@ -76,7 +80,8 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     const headers={}
     let data
     const res={statusCode:200,setHeader:(key,value)=>{headers[key.toLowerCase()]=value},end:value=>{data=JSON.parse(value)}}
-    await handler(req,res)
+    const direct = { '/api/auth/login': loginHandler, '/api/auth/signup': signupHandler, '/api/auth/logout': logoutHandler, '/api/auth/me': meHandler }
+    await (direct[path] || handler)(req,res)
     return {status:res.statusCode,data,cookie:headers['set-cookie']?.split(';')[0],setCookie:headers['set-cookie']}
   }
   try {
@@ -86,7 +91,8 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     assert.equal(signup.status,200)
     assert.match(signup.cookie, /^qm_session_v2=[0-9a-f]{64}$/)
     assert.match(signup.setCookie, /; HttpOnly; SameSite=Lax; Path=\/;/)
-    assert.equal((await api('/api/auth/me')).data.user,null)
+    assert.deepEqual((await api('/api/auth/me')).data,{user:null,sessionStatus:'missing-cookie'})
+    assert.deepEqual((await api('/api/auth/me','GET',undefined,'qm_session_v2='+'a'.repeat(64))).data,{user:null,sessionStatus:'unknown-session'})
     assert.equal((await api('/api/auth/me','GET',undefined,signup.cookie.replace('qm_session_v2','qm_session'))).data.user,null)
     assert.equal(signup.data.user.email,'student@example.com')
     assert.ok(!('password_hash' in signup.data.user))
@@ -97,6 +103,7 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     const cookie=login.cookie
     assert.equal((await api('/api/handler?__qm_route=auth/me','GET',undefined,'qm_session=old; '+cookie)).data.user.email,'student@example.com')
     assert.equal((await api('/api/auth/me','GET',undefined,cookie)).data.user.email,'student@example.com')
+    assert.equal((await api('/api/auth/me','GET',undefined,cookie)).data.sessionStatus,'active')
     const custom={question:'What is 2 + 2?',category:'math',difficulty:'easy',options:[{opt:'4',isCorrect:true},{opt:'5',isCorrect:false}]}
     const created=await api('/api/custom','POST',custom,cookie)
     assert.equal(created.status,200)

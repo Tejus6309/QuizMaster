@@ -86,12 +86,12 @@ test('login cannot display navigation when the browser session is missing', asyn
   const account = { id: '3', email: 'student@example.com', user_metadata: { full_name: 'Student' } }
   globalThis.fetch = jest.fn(async url => ({
     ok: true,
-    json: async () => url.endsWith('/auth/login') ? { user: account } : { user: null },
+    json: async () => url.endsWith('/auth/login') ? { user: account } : { user: null, sessionStatus: 'missing-cookie' },
   }))
   render(<MemoryRouter><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>)
   fireEvent.change(await screen.findByLabelText('Email Address'), { target: { value: account.email } })
   fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'example123' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign In to QuizMaster' }))
-  await screen.findByText(/could not establish your login session/i)
+  await screen.findByText(/your browser did not return the login cookie/i)
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 })
