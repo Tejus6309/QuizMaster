@@ -11,8 +11,13 @@ import signupHandler from '../api/auth/signup.mjs'
 import logoutHandler from '../api/auth/logout.mjs'
 import meHandler from '../api/auth/me.mjs'
 
-test('PostgREST string filter quotes special characters', () => {
-  assert.equal(eq('a,b'), 'eq."a,b"')
+test('PostgREST scalar filter preserves literal strings without adding quotes', () => {
+  assert.equal(eq('a,b'), 'eq.a,b')
+  assert.equal(eq('student@example.com'), 'eq.student@example.com')
+  assert.equal(eq('a&b=c'), 'eq.a&b=c')
+  const url = new URL('https://example.supabase.co/rest/v1/qm_learners')
+  url.searchParams.set('email', eq('a&b=c'))
+  assert.deepEqual([...url.searchParams], [['email', 'eq.a&b=c']])
   assert.equal(eq(42), 'eq.42')
 })
 test('server validates submitted answers and computes score', () => {
@@ -38,8 +43,8 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     if (key === 'or') return row.bookmarked || row.item?.source === 'CUSTOM'
     if (['select','order','limit','offset','on_conflict'].includes(key)) return true
     const [op,...rest] = value.split('.')
-    const raw = rest.join('.')
-    const expected = raw.startsWith('"') ? JSON.parse(raw) : raw
+    // Top-level scalar filters preserve quotes literally, just like PostgREST.
+    const expected = rest.join('.')
     if (op === 'eq') return String(row[key]) === String(expected)
     if (op === 'lte') return String(row[key]) <= expected
     if (op === 'gt') return String(row[key]) > expected

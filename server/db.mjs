@@ -59,9 +59,9 @@ export async function data(table, { method = 'GET', filters = {}, body, prefer }
   return result ?? []
 }
 
-// Quote textual filters in the PostgREST grammar, not just in the URL.
-export const eq = value => 'eq.' + (typeof value === 'number' || typeof value === 'boolean'
-  ? String(value) : '"' + String(value).replaceAll('\\', '\\\\').replaceAll('"', '\\"') + '"')
+// Top-level PostgREST scalar filters take the literal value after eq.
+// URLSearchParams handles URL encoding; nested or/in expressions have a different grammar.
+export const eq = value => 'eq.' + String(value)
 
 export async function first(table, filters) {
   return (await data(table, { filters: { ...filters, limit: 1 } }))[0] ?? null
