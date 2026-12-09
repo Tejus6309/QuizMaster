@@ -35,7 +35,8 @@ export async function startAttempt(learner, body) {
         check(match >= 0, 'A question has changed. Start a fresh quiz.', 409)
         return unmatched.splice(match, 1)[0].index + 1
       })
-      return { questionId: stored.question_id, optionNos, correctOption: stored.item.options.findIndex(option => option.isCorrect) + 1 }
+      return { questionId: stored.question_id, optionNos, correctOption: stored.item.options.findIndex(option => option.isCorrect) + 1,
+        source: stored.item.source }
     }))
     snapshot.push(...batch)
   }
@@ -69,16 +70,26 @@ export function grade(snapshot, answers, elapsed) {
     percentage: Math.round(100 * correct / total), accuracy: seen.size ? Math.round(100 * correct / seen.size) : 0 }
 }
 
-function format(row) {
+// Older attempts did not store source metadata. Recover it from the learner's saved questions.
+async function legacySources(learner, entries) {
+  if (!entries.some(row => row.snapshot.some(question => !question.source))) return new Map()
+  const questions = await all('qm_questions', { ...owner(learner),
+    select: 'question_id,source_type', order: 'question_id.asc' })
+  return new Map(questions.map(question => [question.question_id, question.source_type]))
+}
+
+function format(row, legacy) {
+  const sources = [...new Set(row.snapshot.map(question => question.source || legacy.get(question.questionId)).filter(Boolean))]
   return { id: row.run_id, date: row.submitted_at, difficulty: row.difficulty,
     time: Math.max(0, Math.floor((new Date(row.submitted_at) - new Date(row.started_at)) / 1000)),
-    categoryName: row.category_name, ...row.score }
+    categoryName: row.category_name, ...row.score, sources }
 }
 
 export async function history(learner) {
   const entries = await all('qm_attempts', { ...owner(learner), status: 'eq.SUBMITTED',
-    select: 'run_id,submitted_at,started_at,difficulty,category_name,score', order: 'submitted_at.desc,run_id.asc' })
-  return entries.map(format)
+    select: 'run_id,submitted_at,started_at,difficulty,category_name,score,snapshot', order: 'submitted_at.desc,run_id.asc' })
+  const legacy = await legacySources(learner, entries)
+  return entries.map(row => format(row, legacy))
 }
 
 export async function finishAttempt(learner, id, body) {
@@ -96,7 +107,7 @@ export async function finishAttempt(learner, id, body) {
     attempt = updated || await first('qm_attempts', filters)
   }
   check(attempt?.status === 'SUBMITTED', 'This attempt has ended.', 409)
-  return format(attempt)
+  return format(attempt, await legacySources(learner, [attempt]))
 }
 
 export async function abandon(learner, id) {

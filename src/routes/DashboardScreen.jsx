@@ -8,9 +8,11 @@ import {
   getBestScore,
   refreshDatabaseHistory,
 } from '../utils/storage.js'
-import { getDashboardStats } from '../utils/dashboardStats.js'
+import { getDashboardStats, getMasteryStats } from '../utils/dashboardStats.js'
 import { formatTime } from '../utils/helpers.js'
 import { categories } from '../data/questionBank.js'
+import { OPEN_TDB_CATEGORIES } from '../services/triviaApi.js'
+import Tabs from '../components/common/Tabs.jsx'
 import StatCard from '../components/StatCard.jsx'
 import Breadcrumbs from '../components/common/Breadcrumbs.jsx'
 import {
@@ -66,6 +68,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
   const navigate = useNavigate()
   const { studyCart, customQuestions } = useQuizStore()
   const [resultsVersion, setResultsVersion] = useState(0)
+  const [masterySource, setMasterySource] = useState('CURATED')
 
   const [isSyncing, setIsSyncing] = useState(false)
 
@@ -95,6 +98,11 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
 
   // Aggregate Metrics
   const analytics = useMemo(() => getDashboardStats(results), [results])
+  const masteryStats = useMemo(() => getMasteryStats(results, masterySource), [results, masterySource])
+  const masteryCategories = [
+    ...(masterySource === 'CURATED' ? categories : OPEN_TDB_CATEGORIES.filter(cat => cat.id !== 'all')),
+    { id: 'mixed', name: 'Mixed', icon: '🔀' },
+  ]
 
   const rankTier = useMemo(() => {
     if (analytics.totalAttempts === 0) return { title: 'Apprentice', badge: '🌱', level: 'Novice' }
@@ -188,9 +196,14 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
             </Link>
           </div>
 
-          <div className="qm-mastery-list">
-            {categories.map((cat) => {
-              const catStat = analytics.categoryStats[cat.name]
+          <Tabs
+            tabs={[{ id: 'CURATED', label: 'Curated' }, { id: 'OPENTDB', label: 'Axios / Live API' }]}
+            activeTab={masterySource}
+            onChange={setMasterySource}
+          />
+          <div className="qm-mastery-list" aria-live="polite">
+            {masteryCategories.map((cat) => {
+              const catStat = Object.hasOwn(masteryStats, cat.name) ? masteryStats[cat.name] : undefined
               const avg = catStat ? Math.round(catStat.totalScore / catStat.attempts) : 0
               const attempts = catStat ? catStat.attempts : 0
 
@@ -200,7 +213,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
                     <span className="qm-mastery-item__icon">{cat.icon}</span>
                     <span className="qm-mastery-item__name">{cat.name}</span>
                     <span className="qm-mastery-item__attempts">
-                      {attempts > 0 ? `${attempts} attempts` : 'Not attempted'}
+                      {attempts > 0 ? `${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}` : 'Not attempted'}
                     </span>
                     <span className="qm-mastery-item__score">{avg}%</span>
                   </div>

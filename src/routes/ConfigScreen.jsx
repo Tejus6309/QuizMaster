@@ -125,6 +125,7 @@ export default function ConfigScreen({ config, setConfig, onStart, onViewHistory
         setConfig((prev) => ({
           ...prev,
           category: 'online-api',
+          apiCategory,
           difficulty: apiDifficulty,
           count: result.questions.length,
           customQuestions: result.questions,

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { validateRegistration } from '../src/utils/registration.js'
-import { getDashboardStats } from '../src/utils/dashboardStats.js'
+import { getDashboardStats, getMasteryStats } from '../src/utils/dashboardStats.js'
 import { getGrade, formatTime, shuffle } from '../src/utils/helpers.js'
 
 test('dashboard handles no attempts', () => {
@@ -18,6 +18,27 @@ test('dashboard aggregates two attempts', () => {
   assert.equal(stats.bestScore, 100)
   assert.equal(stats.totalCorrect, 9)
   assert.equal(stats.categoryStats.Science.attempts, 2)
+})
+
+test('mastery separates sources and includes mixed attempts once in both', () => {
+  const results = [
+    { categoryName: 'History', percentage: 80, sources: ['CURATED'] },
+    { categoryName: 'History', percentage: 20, sources: ['OPENTDB'] },
+    { categoryName: 'Mixed', percentage: 60, sources: ['CURATED'] },
+    { categoryName: 'Mixed', percentage: 90, sources: ['OPENTDB'] },
+    { categoryName: 'Cart', percentage: 100, sources: ['CURATED', 'OPENTDB'] },
+    { categoryName: 'Science & Nature', percentage: 70, sources: ['OPENTDB'] },
+  ]
+  const curated = getMasteryStats(results, 'CURATED')
+  const api = getMasteryStats(results, 'OPENTDB')
+  assert.equal(curated.History.totalScore, 80)
+  assert.equal(api.History.totalScore, 20)
+  assert.equal(curated['Science & Nature'], undefined)
+  assert.equal(api['Science & Nature'].totalScore, 70)
+  assert.deepEqual(curated.Mixed, api.Mixed)
+  assert.equal(api.Mixed.attempts, 3)
+  assert.equal(api.Mixed.totalScore, 250)
+  assert.equal(getDashboardStats(results).totalAttempts, 6)
 })
 
 test('grade and timer formatting', () => {

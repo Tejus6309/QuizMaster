@@ -18,8 +18,9 @@ export function useDatabaseAttempt(questions, config) {
     const currentId = id.current
     const titles = new Set(questions.map((question) => question.category))
     const selected = categories.find((category) => category.id === config.category)
-    const category = config.category === 'all' || titles.size > 1 ? 'Mixed' : selected?.name || questions[0].category || 'Mixed'
     const mode = config.quizMode || (config.category === 'online-api' ? 'ONLINE' : 'CURATED')
+    const category = config.category === 'all' || (mode === 'ONLINE' && config.apiCategory === 'all') || titles.size > 1
+      ? 'Mixed' : selected?.name || questions[0].category || 'Mixed'
 
     let active = true
     const pending = databaseRequest('/attempts', 'POST', {

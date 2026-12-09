@@ -1,3 +1,16 @@
+// Mixed-category attempts and attempts combining both sources appear in both views.
+export function getMasteryStats(results, source) {
+  const matching = results.flatMap(result => {
+    const sources = result.sources || []
+    const mixed = result.categoryName === 'Mixed' ||
+      (sources.includes('CURATED') && sources.includes('OPENTDB'))
+    if (mixed) return [{ ...result, categoryName: 'Mixed' }]
+    if (sources.includes(source) || (!sources.length && source === 'CURATED')) return [result]
+    return []
+  })
+  return getDashboardStats(matching).categoryStats
+}
+
 export function getDashboardStats(results) {
   if (results.length === 0) {
     return {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { jest, test, expect, afterEach } from '@jest/globals'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import ProtectedRoute from '../src/components/ProtectedRoute.jsx'
@@ -29,11 +29,11 @@ test('signed-in user can visit protected pages', () => {
   expect(screen.getByText('Private dashboard')).toBeInTheDocument()
 })
 
-function mountApp(user) {
+function mountApp(user, history = []) {
   globalThis.fetch = jest.fn(async url => ({
     ok: true,
     json: async () => url.endsWith('/auth/me') ? { user } :
-      url.endsWith('/deck') ? { studyCart: [], customQuestions: [] } : [],
+      url.endsWith('/deck') ? { studyCart: [], customQuestions: [] } : url.endsWith('/history') ? history : [],
   }))
   return render(<MemoryRouter><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>)
 }
@@ -56,6 +56,29 @@ test('app shows full navigation and quiz options after login', async () => {
   await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/api/history', expect.anything()))
 })
 
+
+test('mastery toggle changes only the category breakdown, with mixed in both views', async () => {
+  const base = { date: '2026-12-09T10:00:00Z', time: 10, correct: 1, total: 1 }
+  mountApp({ id: '4', email: 'student@example.com', user_metadata: { full_name: 'Student' } }, [
+    { ...base, id: 'curated', categoryName: 'History', percentage: 80, sources: ['CURATED'] },
+    { ...base, id: 'online', categoryName: 'History', percentage: 20, sources: ['OPENTDB'] },
+    { ...base, id: 'mixed', categoryName: 'Mixed', percentage: 60, sources: ['OPENTDB'] },
+  ])
+  fireEvent.click(await screen.findByRole('link', { name: 'Dashboard' }))
+  const card = (await screen.findByRole('heading', { name: 'Category Mastery Breakdown' })).closest('section')
+  const row = name => within(card).getByText(name, { exact: true }).closest('.qm-mastery-item')
+  await waitFor(() => expect(within(row('History')).getByText('80%')).toBeInTheDocument())
+  expect(within(row('Mixed')).getByText('60%')).toBeInTheDocument()
+  expect(within(card).getByText('Science', { exact: true })).toBeInTheDocument()
+  fireEvent.click(within(card).getByRole('tab', { name: 'Axios / Live API' }))
+  expect(within(row('History')).getByText('20%')).toBeInTheDocument()
+  expect(within(row('Mixed')).getByText('60%')).toBeInTheDocument()
+  expect(within(card).getByText('Science & Nature', { exact: true })).toBeInTheDocument()
+  expect(within(card).queryByText('Science', { exact: true })).not.toBeInTheDocument()
+  expect(screen.getAllByRole('heading', { name: 'Category Mastery Breakdown' })).toHaveLength(1)
+  const kpis = screen.getByRole('region', { name: 'Dashboard statistics' })
+  expect(within(kpis).getByText('3', { exact: true })).toBeInTheDocument()
+})
 
 test('login reveals navigation and logout returns to login screen', async () => {
   const account = { id: '2', email: 'student@example.com', user_metadata: { full_name: 'Student' } }

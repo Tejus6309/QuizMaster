@@ -126,7 +126,21 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     assert.equal((await api('/api/attempts/'+run+'/submit','POST',{answers:[]},second.cookie)).status,404)
     const result=await api('/api/attempts/'+run+'/submit','POST',{answers:[{questionId:mapped.questionId,optionNo:mapped.optionNos[0],offset:0,secondsUsed:0}]},cookie)
     assert.equal(result.data.percentage,100)
+    assert.deepEqual(result.data.sources,['CUSTOM'])
     assert.equal((await api('/api/history','GET',undefined,cookie)).data.length,1)
+    const online = { id:'api-test', source:'Open Trivia Database API', question:'Which is a planet?',
+      category:'Science & Nature', difficulty:'easy', options:[{opt:'Mars',isCorrect:true},{opt:'Sun',isCorrect:false}] }
+    const liveRun = randomUUID()
+    const liveStart = await api('/api/attempts','POST',{id:liveRun,category:'Science & Nature',title:'Science & Nature',mode:'ONLINE',difficulty:'easy',questions:[online]},cookie)
+    assert.equal(liveStart.status,200)
+    assert.equal('source' in liveStart.data.questions[0], false)
+    const liveResult = await api('/api/attempts/'+liveRun+'/submit','POST',{answers:[]},cookie)
+    assert.deepEqual(liveResult.data.sources,['OPENTDB'])
+    // Existing snapshots lack source: history must recover it without exposing the snapshot.
+    delete tables.qm_attempts.find(row => row.run_id === liveRun).snapshot[0].source
+    const oldResult = (await api('/api/history','GET',undefined,cookie)).data.find(row => row.id === liveRun)
+    assert.deepEqual(oldResult.sources,['OPENTDB'])
+    assert.equal('snapshot' in oldResult,false)
     assert.equal((await api('/api/history','GET',undefined,second.cookie)).data.length,0)
     assert.equal((await api('/api/custom/'+question.id,'DELETE',undefined,cookie)).data.customQuestions.length,0)
     assert.equal((await api('/api/history','DELETE',undefined,cookie)).data.length,0)
