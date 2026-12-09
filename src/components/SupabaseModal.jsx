@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   getSupabaseConfig,
   saveSupabaseConfig,
@@ -15,23 +15,18 @@ import {
 } from './icons/Icons.jsx'
 
 export default function SupabaseModal({ isOpen, onClose }) {
-  const [url, setUrl] = useState('')
-  const [anonKey, setAnonKey] = useState('')
+  if (!isOpen) return null
+  return <SupabaseModalContent onClose={onClose} />
+}
+
+function SupabaseModalContent({ onClose }) {
+  const [initialConfig] = useState(getSupabaseConfig)
+  const [url, setUrl] = useState(initialConfig.url || '')
+  const [anonKey, setAnonKey] = useState(initialConfig.anonKey || '')
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState(null)
   const [showSql, setShowSql] = useState(false)
   const [copiedSql, setCopiedSql] = useState(false)
-
-  useEffect(() => {
-    if (isOpen) {
-      const config = getSupabaseConfig()
-      setUrl(config.url || '')
-      setAnonKey(config.anonKey || '')
-      setTestResult(null)
-    }
-  }, [isOpen])
-
-  if (!isOpen) return null
 
   const handleTest = async () => {
     if (!url || !anonKey) {

@@ -327,7 +327,7 @@ export function subscribeToQuizResults(user, onRemoteChange) {
     return () => {
       try {
         client.removeChannel(channel)
-      } catch (_e) {
+      } catch {
         // Channel already closed or removed
       }
     }
