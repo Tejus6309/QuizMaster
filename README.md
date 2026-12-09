@@ -68,7 +68,7 @@ Open `https://YOUR-DEPLOYMENT.vercel.app/api/health`. A healthy deployment retur
 {"ok":true,"database":"supabase"}
 ```
 
-Register a new test account. Complete a quiz, bookmark a question, create a custom question and save a quiz collection. Log out and log in again to confirm the records persist. Supabase Table Editor shows the `qm_*` tables. A 503 health response means that the environment values, Data API or schema still need attention.
+Register a new test account. Complete a quiz, bookmark a question, create a custom question and save a quiz collection. Log out and log in again to confirm the records persist. Supabase Table Editor shows the `qm_*` tables. A 503 health response includes a safe configuration hint. Check the project URL and secret key, ensure the Data API is enabled with the `public` schema exposed, and run `database/supabase.sql` in the same Supabase project. Redeploy after changing Vercel environment variables.
 
 ### Run locally
 

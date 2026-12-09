@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
 import { randomUUID } from 'node:crypto'
-import { eq } from '../server/db.mjs'
+import { data, eq } from '../server/db.mjs'
 import { grade } from '../server/attempts.mjs'
 import { normalize } from '../server/catalog.mjs'
 import handler from '../api/handler.mjs'
@@ -120,6 +120,35 @@ test('Vercel API lifecycle with an isolated mock Supabase Data API', async () =>
     globalThis.fetch=original
     for (const [i,key] of ['SUPABASE_URL','SUPABASE_SECRET_KEY'].entries()) {
       if(prior[i]===undefined) delete process.env[key];else process.env[key]=prior[i]
+    }
+  }
+})
+
+test('Supabase configuration accepts the Data API URL and reports setup errors safely', async () => {
+  const prior = [process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY]
+  const original = globalThis.fetch
+  try {
+    process.env.SUPABASE_URL = ' https://example.supabase.co/rest/v1/ '
+    process.env.SUPABASE_SECRET_KEY = ' sb_secret_test '
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url.href, 'https://example.supabase.co/rest/v1/qm_learners')
+      assert.equal(options.headers.apikey, 'sb_secret_test')
+      return Response.json([])
+    }
+    assert.deepEqual(await data('qm_learners'), [])
+    globalThis.fetch = async () => Response.json({code:'PGRST205'}, {status:404})
+    await assert.rejects(data('qm_learners'), /tables are missing/)
+    globalThis.fetch = async () => Response.json({}, {status:401})
+    await assert.rejects(data('qm_learners'), /rejected the API key/)
+    process.env.SUPABASE_SECRET_KEY = 'sb_publishable_test'
+    await assert.rejects(data('qm_learners'), /not the publishable key/)
+    process.env.SUPABASE_SECRET_KEY = 'sb_secret_test'
+    process.env.SUPABASE_URL = 'https://supabase.com/dashboard/project/example'
+    await assert.rejects(data('qm_learners'), /must be the project URL/)
+  } finally {
+    globalThis.fetch = original
+    for (const [i,key] of ['SUPABASE_URL','SUPABASE_SECRET_KEY'].entries()) {
+      if (prior[i] === undefined) delete process.env[key]; else process.env[key] = prior[i]
     }
   }
 })
