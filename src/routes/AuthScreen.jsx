@@ -135,7 +135,6 @@ export default function AuthScreen({ defaultMode = 'login' }) {
                 {isSubmitting ? 'Processing...' : signup ? 'Create Your Account' : 'Sign In to QuizMaster'} <ArrowRight />
               </button>
             </form>
-            <p className="qm-auth-note"><CheckCircle2 /> Your learning progress stays with your account.</p>
           </div>
         </section>
       </div>
