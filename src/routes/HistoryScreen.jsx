@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react'
-import { getAllResults, deleteResult, clearResults, getBestScore, syncResultsWithCloud } from '../utils/storage.js'
+import { getAllResults, deleteResult, clearResults, getBestScore, refreshDatabaseHistory } from '../utils/storage.js'
 import { formatTime } from '../utils/helpers.js'
 import { Trophy, Target, Flame, Trash2, ArrowLeft, Filter, ArrowUpDown, Star, RefreshCw } from '../components/icons/Icons.jsx'
 import { categories } from '../data/questionBank.js'
@@ -7,7 +7,9 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import Breadcrumbs from '../components/common/Breadcrumbs.jsx'
 import SearchInput from '../components/common/SearchInput.jsx'
+import { useDebounce } from '../hooks/useDebounce.js'
 import Pagination from '../components/common/Pagination.jsx'
+import InfiniteScroll from '../components/common/InfiniteScroll.jsx'
 import Modal from '../components/common/Modal.jsx'
 
 /**
@@ -26,13 +28,16 @@ export default function HistoryScreen({ onHome }) {
   const [isSyncing, setIsSyncing] = useState(false)
 
   // Search, Filter, and Sort State
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchText, setSearchText] = useState('')
+  const searchQuery = useDebounce(searchText)
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [sortOrder, setSortOrder] = useState('newest') // 'newest' | 'oldest' | 'score_desc' | 'score_asc' | 'time_asc'
 
   // Pagination State
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(6)
+  const [scrollMode, setScrollMode] = useState(false)
+  const loadMore = useCallback(() => setPage(prev => prev + 1), [])
 
   // Modal State
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false)
@@ -42,12 +47,11 @@ export default function HistoryScreen({ onHome }) {
     if (!user) return
     if (!isSilent) setIsSyncing(true)
     try {
-      const res = await syncResultsWithCloud(user)
+      const res = await refreshDatabaseHistory(user)
+      if (!res.success && !isSilent && res.error) showToast(res.error, 'error')
       if (res.success && !isSilent) {
         showToast(
-          res.remoteCount > 0
-            ? `Synced ${res.remoteCount} record(s) from Supabase Cloud!`
-            : 'History is in sync with Supabase Cloud!',
+          'History refreshed from MySQL.',
           'success'
         )
       }
@@ -60,7 +64,7 @@ export default function HistoryScreen({ onHome }) {
 
   useEffect(() => {
     if (user) {
-      syncResultsWithCloud(user).catch(() => {})
+      refreshDatabaseHistory(user).catch(() => {})
     }
   }, [user])
 
@@ -130,25 +134,39 @@ export default function HistoryScreen({ onHome }) {
       })
   }, [results, selectedCategory, searchQuery, sortOrder])
 
+  // Keep the current page valid when a result is deleted.
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filteredAndSortedResults.length / pageSize)))
   // Paginated results
   const paginatedResults = useMemo(() => {
-    const startIndex = (page - 1) * pageSize
-    return filteredAndSortedResults.slice(startIndex, startIndex + pageSize)
-  }, [filteredAndSortedResults, page, pageSize])
+    const startIndex = scrollMode ? 0 : (currentPage - 1) * pageSize
+    return filteredAndSortedResults.slice(startIndex, currentPage * pageSize)
+  }, [filteredAndSortedResults, currentPage, pageSize, scrollMode])
 
   const overallBest = useMemo(() => {
     return getBestScore(null, user?.id)
+  // Re-read storage whenever the records change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results, user])
 
-  const handleDelete = (id) => {
-    const updated = deleteResult(id, user?.id)
-    setResults(updated)
+  const handleDelete = async (id) => {
+    try {
+      await deleteResult(id, user?.id)
+    } catch (error) {
+      showToast(error.message, 'error')
+      return
+    }
+    setResults(getAllResults(user?.id))
     setDeleteTargetId(null)
     showToast('Record deleted successfully', 'info')
   }
 
-  const handleClearAll = () => {
-    clearResults(user?.id)
+  const handleClearAll = async () => {
+    try {
+      await clearResults(user?.id)
+    } catch (error) {
+      showToast(error.message, 'error')
+      return
+    }
     setResults([])
     setClearConfirmOpen(false)
     showToast('All attempt history cleared', 'info')
@@ -181,10 +199,10 @@ export default function HistoryScreen({ onHome }) {
             style={{ marginLeft: 'auto' }}
             onClick={() => handleSync(false)}
             disabled={isSyncing}
-            title="Fetch and sync results with Supabase across all devices"
+            title={'Refresh history from MySQL'}
           >
             <RefreshCw className={isSyncing ? 'spin' : ''} style={{ width: '13px', height: '13px' }} />
-            <span>{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
+            <span>{isSyncing ? 'Refreshing...' : 'Refresh data'}</span>
           </button>
         )}
       </div>
@@ -244,10 +262,8 @@ export default function HistoryScreen({ onHome }) {
       <div className="history-screen__controls-bar">
         <SearchInput
           placeholder="Search records by category name..."
-          onDebouncedChange={(val) => {
-            setSearchQuery(val)
-            setPage(1)
-          }}
+          value={searchText}
+              onChange={(value) => { setSearchText(value); setPage(1) }}
           className="history-search-input"
         />
 
@@ -365,9 +381,9 @@ export default function HistoryScreen({ onHome }) {
             })}
           </div>
 
-          {/* Numbered Pagination */}
-          <Pagination
-            currentPage={page}
+          <div className="qm-scroll-toggle"><label><input type="checkbox" checked={scrollMode} onChange={e=>{setScrollMode(e.target.checked);setPage(1)}}/> Infinite scroll</label></div>
+          {scrollMode ? <InfiniteScroll key={currentPage} hasMore={paginatedResults.length < filteredAndSortedResults.length} onLoadMore={loadMore} label="attempts"/> : <Pagination
+            currentPage={currentPage}
             totalItems={filteredAndSortedResults.length}
             pageSize={pageSize}
             onPageChange={(newPage) => {
@@ -378,7 +394,7 @@ export default function HistoryScreen({ onHome }) {
               setPageSize(newSize)
               setPage(1)
             }}
-          />
+          />}
         </>
       )}
 

@@ -40,7 +40,6 @@ export default function ReviewList({ questions, answers, markedForReview = {} })
     return true
   })
 
-  const countCorrect = items.filter((i) => i.status === 'correct').length
   const countIncorrect = items.filter((i) => i.status === 'incorrect').length
   const countSkipped = items.filter((i) => i.status === 'skipped').length
   const countMarked = items.filter((i) => i.isMarked).length

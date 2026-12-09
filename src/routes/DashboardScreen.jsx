@@ -6,14 +6,13 @@ import { useToast } from '../context/ToastContext.jsx'
 import {
   getAllResults,
   getBestScore,
-  syncResultsWithCloud,
-  getLastSyncedTime,
+  refreshDatabaseHistory,
 } from '../utils/storage.js'
-import { subscribeToQuizResults } from '../lib/supabase.js'
+import { getDashboardStats } from '../utils/dashboardStats.js'
 import { formatTime } from '../utils/helpers.js'
 import { categories } from '../data/questionBank.js'
+import StatCard from '../components/StatCard.jsx'
 import Breadcrumbs from '../components/common/Breadcrumbs.jsx'
-import SupabaseModal from '../components/SupabaseModal.jsx'
 import {
   Trophy,
   Target,
@@ -59,7 +58,7 @@ function GlobeIcon({ className = '' }) {
 
 /**
  * Mini Project: Interactive Analytics & Learning Dashboard
- * Synchronized across devices with Supabase Cloud
+ * Backed by MySQL
  */
 export default function DashboardScreen({ onStartCustomQuiz }) {
   const { user } = useAuth()
@@ -68,133 +67,26 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
   const { studyCart, customQuestions } = useQuizStore()
   const [resultsVersion, setResultsVersion] = useState(0)
 
-  // Cloud Sync State
   const [isSyncing, setIsSyncing] = useState(false)
-  const [showSqlModal, setShowSqlModal] = useState(false)
-  const [, setSyncState] = useState(() => ({
-    synced: false,
-    lastSynced: getLastSyncedTime(user?.id),
-    error: null,
-    tableMissing: false,
-  }))
 
-  // Listen for local storage updates
   useEffect(() => {
-    const handleUpdate = () => setResultsVersion((v) => v + 1)
+    const handleUpdate = () => setResultsVersion(v => v + 1)
     window.addEventListener('quizmaster-results-updated', handleUpdate)
     return () => window.removeEventListener('quizmaster-results-updated', handleUpdate)
   }, [])
 
-  // Two-way cloud sync trigger function
-  const triggerCloudSync = useCallback(
-    async (isSilent = false) => {
-      if (!user) return
-      if (!isSilent) setIsSyncing(true)
-
-      try {
-        const res = await syncResultsWithCloud(user)
-
-        if (res.success) {
-          setSyncState({
-            synced: true,
-            lastSynced: res.lastSynced || new Date(),
-            error: null,
-            tableMissing: false,
-          })
-          if (!isSilent) {
-            showToast(
-              res.remoteCount > 0
-                ? `Fetched ${res.remoteCount} result(s) from Supabase Cloud! Synced across devices.`
-                : 'Dashboard is up to date with Supabase Cloud!',
-              'success'
-            )
-          }
-        } else if (res.tableMissing) {
-          setSyncState((prev) => ({
-            ...prev,
-            synced: false,
-            tableMissing: true,
-            error: 'Table "quiz_results" does not exist in Supabase yet.',
-          }))
-          if (!isSilent) {
-            showToast(
-              'Supabase connected! Run the SQL script to create the quiz_results table.',
-              'info'
-            )
-          }
-        } else if (res.error) {
-          setSyncState((prev) => ({
-            ...prev,
-            synced: false,
-            error: res.error,
-          }))
-          if (!isSilent) {
-            showToast(`Sync issue: ${res.error}`, 'warning')
-          }
-        }
-      } catch (err) {
-        console.warn('Dashboard triggerCloudSync error:', err)
-      } finally {
-        if (!isSilent) setIsSyncing(false)
-      }
-    },
-    [user, showToast]
-  )
-
-  // 1. Initial Cloud Sync on Mount or User Change
-  useEffect(() => {
+  const refreshHistory = useCallback(async (silent = false) => {
     if (!user) return
-    let isCurrent = true
-    syncResultsWithCloud(user).then((res) => {
-      if (!isCurrent) return
-      if (res.success) {
-        setSyncState({
-          synced: true,
-          lastSynced: res.lastSynced || new Date(),
-          error: null,
-          tableMissing: false,
-        })
-      } else if (res.tableMissing) {
-        setSyncState((prev) => ({
-          ...prev,
-          synced: false,
-          tableMissing: true,
-          error: 'Table "quiz_results" does not exist in Supabase yet.',
-        }))
-      }
-    })
-    return () => {
-      isCurrent = false
-    }
+    if (!silent) setIsSyncing(true)
+    try {
+      const res = await refreshDatabaseHistory(user)
+      if (!silent) showToast(res.success ? 'Dashboard refreshed from MySQL.' : res.error, res.success ? 'success' : 'error')
+    } finally { if (!silent) setIsSyncing(false) }
+  }, [user, showToast])
+
+  useEffect(() => {
+    if (user) refreshDatabaseHistory(user)
   }, [user])
-
-  // 2. Cross-Device Realtime Updates: Subscribe to Postgres changes on `quiz_results`
-  useEffect(() => {
-    if (!user) return
-    const unsubscribe = subscribeToQuizResults(user, () => {
-      // Remote device took a quiz: re-sync dashboard automatically
-      triggerCloudSync(true)
-    })
-    return () => unsubscribe()
-  }, [user, triggerCloudSync])
-
-  // 3. Tab Refocus Auto-Sync: When user switches back from another device or tab
-  useEffect(() => {
-    const handleFocus = () => {
-      if (user) triggerCloudSync(true)
-    }
-    window.addEventListener('focus', handleFocus)
-    return () => window.removeEventListener('focus', handleFocus)
-  }, [user, triggerCloudSync])
-
-  // 4. Supabase custom credentials updated
-  useEffect(() => {
-    const handleConfigChange = () => {
-      if (user) triggerCloudSync(false)
-    }
-    window.addEventListener('quizmaster-supabase-config-changed', handleConfigChange)
-    return () => window.removeEventListener('quizmaster-supabase-config-changed', handleConfigChange)
-  }, [user, triggerCloudSync])
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const results = useMemo(() => getAllResults(user?.id), [user, resultsVersion])
@@ -202,56 +94,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
   const overallBest = useMemo(() => getBestScore(null, user?.id), [user, resultsVersion])
 
   // Aggregate Metrics
-  const analytics = useMemo(() => {
-    if (results.length === 0) {
-      return {
-        totalAttempts: 0,
-        totalQuestionsAnswered: 0,
-        totalCorrect: 0,
-        avgAccuracy: 0,
-        avgScore: 0,
-        bestScore: 0,
-        categoryStats: {},
-      }
-    }
-
-    const totalAttempts = results.length
-    const totalQuestionsAnswered = results.reduce((acc, r) => acc + (r.total || 0), 0)
-    const totalCorrect = results.reduce((acc, r) => acc + (r.correct || 0), 0)
-    const avgScore = Math.round(
-      results.reduce((acc, r) => acc + (r.percentage || 0), 0) / totalAttempts
-    )
-    const avgAccuracy = Math.round(
-      results.reduce(
-        (acc, r) => acc + (r.accuracy !== undefined ? r.accuracy : r.percentage || 0),
-        0
-      ) / totalAttempts
-    )
-    const bestScore = Math.max(...results.map((r) => r.percentage || 0))
-
-    // Category breakdown
-    const categoryStats = {}
-    results.forEach((r) => {
-      const cat = r.categoryName || 'General'
-      if (!categoryStats[cat]) {
-        categoryStats[cat] = { attempts: 0, totalScore: 0, totalCorrect: 0, totalQuestions: 0 }
-      }
-      categoryStats[cat].attempts += 1
-      categoryStats[cat].totalScore += r.percentage || 0
-      categoryStats[cat].totalCorrect += r.correct || 0
-      categoryStats[cat].totalQuestions += r.total || 0
-    })
-
-    return {
-      totalAttempts,
-      totalQuestionsAnswered,
-      totalCorrect,
-      avgAccuracy,
-      avgScore,
-      bestScore,
-      categoryStats,
-    }
-  }, [results])
+  const analytics = useMemo(() => getDashboardStats(results), [results])
 
   const rankTier = useMemo(() => {
     if (analytics.totalAttempts === 0) return { title: 'Apprentice', badge: '🌱', level: 'Novice' }
@@ -288,7 +131,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
 
           <h1 className="qm-dashboard__title">Scholar Performance Dashboard</h1>
           <p className="qm-dashboard__subtitle">
-            Comprehensive real-time analytics, cloud-synced metrics, and targeted practice hub.
+            Comprehensive real-time analytics, database-backed metrics, and targeted practice hub.
           </p>
         </div>
 
@@ -297,16 +140,16 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
             <button
               type="button"
               className="btn btn--secondary qm-btn-flex"
-              onClick={() => triggerCloudSync(false)}
+              onClick={() => refreshHistory(false)}
               disabled={isSyncing}
-              title="Fetch and sync results with Supabase Cloud across all devices"
+              title={'Refresh results from MySQL'}
             >
               <RefreshCw className={isSyncing ? 'spin' : ''} />
-              <span>{isSyncing ? 'Syncing...' : 'Sync Cloud'}</span>
+              <span>{isSyncing ? 'Refreshing…' : 'Refresh data'}</span>
             </button>
           )}
 
-          <Link to="/" className="btn btn--primary qm-btn-flex">
+          <Link to="/setup" className="btn btn--primary qm-btn-flex">
             <Brain />
             <span>Launch Quiz</span>
           </Link>
@@ -318,52 +161,15 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
       </header>
 
       {/* Top 4 KPI Cards */}
-      <section className="qm-dashboard__kpis">
-        <div className="qm-kpi-card">
-          <div className="qm-kpi-card__icon qm-kpi-card__icon--blue">
-            <Flame />
-          </div>
-          <div className="qm-kpi-card__content">
-            <span className="qm-kpi-card__label">Total Quizzes</span>
-            <span className="qm-kpi-card__value">{analytics.totalAttempts}</span>
-            <span className="qm-kpi-card__sub">{analytics.totalQuestionsAnswered} Questions Solved</span>
-          </div>
-        </div>
-
-        <div className="qm-kpi-card">
-          <div className="qm-kpi-card__icon qm-kpi-card__icon--green">
-            <Target />
-          </div>
-          <div className="qm-kpi-card__content">
-            <span className="qm-kpi-card__label">Average Accuracy</span>
-            <span className="qm-kpi-card__value">{analytics.avgAccuracy}%</span>
-            <span className="qm-kpi-card__sub">{analytics.totalCorrect} Correct Answers</span>
-          </div>
-        </div>
-
-        <div className="qm-kpi-card">
-          <div className="qm-kpi-card__icon qm-kpi-card__icon--amber">
-            <Trophy />
-          </div>
-          <div className="qm-kpi-card__content">
-            <span className="qm-kpi-card__label">Personal Best</span>
-            <span className="qm-kpi-card__value">{analytics.bestScore}%</span>
-            <span className="qm-kpi-card__sub">
-              {overallBest ? `${overallBest.categoryName}` : 'No attempts yet'}
-            </span>
-          </div>
-        </div>
-
-        <div className="qm-kpi-card">
-          <div className="qm-kpi-card__icon qm-kpi-card__icon--purple">
-            <ShoppingBagIcon />
-          </div>
-          <div className="qm-kpi-card__content">
-            <span className="qm-kpi-card__label">Study Deck & Cart</span>
-            <span className="qm-kpi-card__value">{studyCart.length}</span>
-            <span className="qm-kpi-card__sub">{customQuestions.length} Custom Authored</span>
-          </div>
-        </div>
+      <section className="qm-dashboard__kpis" aria-label="Dashboard statistics">
+        <StatCard icon={Flame} color="blue" label="Total Quizzes"
+          value={analytics.totalAttempts} detail={`${analytics.totalQuestionsAnswered} Questions Solved`} />
+        <StatCard icon={Target} color="green" label="Average Accuracy"
+          value={`${analytics.avgAccuracy}%`} detail={`${analytics.totalCorrect} Correct Answers`} />
+        <StatCard icon={Trophy} color="amber" label="Personal Best"
+          value={`${analytics.bestScore}%`} detail={overallBest?.categoryName || 'No attempts yet'} />
+        <StatCard icon={ShoppingBagIcon} color="purple" label="Study Deck & Cart"
+          value={studyCart.length} detail={`${customQuestions.length} Custom Authored`} />
       </section>
 
       {/* Main Grid: Category Mastery & Quick Launch Hub */}
@@ -374,7 +180,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
             <div>
               <h2 className="qm-dashboard-card__title">Category Mastery Breakdown</h2>
               <p className="qm-dashboard-card__subtitle">
-                Accuracy score trends based on your cloud-synced quiz sessions
+                Accuracy score trends based on your database-backed quiz sessions
               </p>
             </div>
             <Link to="/history" className="qm-dashboard-card__link">
@@ -460,7 +266,7 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
               </Link>
 
 
-              <Link to="/" className="qm-feature-item">
+              <Link to="/setup" className="qm-feature-item">
                 <div className="qm-feature-item__icon qm-feature-item__icon--indigo">
                   <GlobeIcon />
                 </div>
@@ -506,20 +312,20 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
 
         {results.length === 0 ? (
           <div className="qm-dashboard__empty">
-            <p>No attempts recorded yet. Start your first challenge or sync with Supabase!</p>
+            <p>No attempts recorded yet. Start your first challenge to see your scores here.</p>
             <div style={{ display: 'flex', gap: '10px', marginTop: '14px', flexWrap: 'wrap' }}>
-              <Link to="/" className="btn btn--primary">
+              <Link to="/setup" className="btn btn--primary">
                 Start Challenge
               </Link>
               {user && (
                 <button
                   type="button"
                   className="btn btn--secondary qm-btn-flex"
-                  onClick={() => triggerCloudSync(false)}
+                  onClick={() => refreshHistory(false)}
                   disabled={isSyncing}
                 >
                   <RefreshCw className={isSyncing ? 'spin' : ''} />
-                  <span>Fetch Cloud History</span>
+                  <span>Refresh History</span>
                 </button>
               )}
             </div>
@@ -532,9 +338,9 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
                   <span className="qm-recent-item__cat">{r.categoryName}</span>
                   <div className="qm-recent-item__top-right">
                     {r.isSynced && (
-                      <span className="qm-cloud-tag" title="Synced across devices via Supabase Cloud">
+                      <span className="qm-cloud-tag" title={'Stored in MySQL'}>
                         <CloudCheck className="qm-cloud-tag__icon" />
-                        <span>Cloud</span>
+                        <span>MySQL</span>
                       </span>
                     )}
                     <span className="qm-recent-item__score-badge">{r.percentage}%</span>
@@ -559,14 +365,6 @@ export default function DashboardScreen({ onStartCustomQuiz }) {
         )}
       </section>
 
-      {/* Supabase Configuration & SQL Schema Modal */}
-      <SupabaseModal
-        isOpen={showSqlModal}
-        onClose={() => {
-          setShowSqlModal(false)
-          triggerCloudSync(true)
-        }}
-      />
     </div>
   )
 }

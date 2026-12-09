@@ -1,5 +1,5 @@
 import { getGrade, formatTime } from '../utils/helpers.js'
-import { Flame, Target, Trophy, Clock } from './icons/Icons.jsx'
+import { Flame, Target, Clock } from './icons/Icons.jsx'
 
 export default function ResultSummary({ correct, total, percentage, accuracy, skipped = 0, totalTime, isPersonalBest }) {
   const grade = getGrade(percentage)

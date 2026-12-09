@@ -1,18 +1,27 @@
-import { useState, useCallback, Component, useEffect } from 'react'
-import { Routes, Route, useNavigate } from 'react-router-dom'
+import { useState, useCallback, Component, useEffect, lazy, Suspense } from 'react'
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import Navbar from './components/Navbar.jsx'
-import ConfigScreen from './routes/ConfigScreen.jsx'
-import QuizScreen from './routes/QuizScreen.jsx'
-import ResultScreen from './routes/ResultScreen.jsx'
-import HistoryScreen from './routes/HistoryScreen.jsx'
-import AuthScreen from './routes/AuthScreen.jsx'
-import ProfileScreen from './routes/ProfileScreen.jsx'
-import DashboardScreen from './routes/DashboardScreen.jsx'
-import StudyDeckScreen from './routes/StudyDeckScreen.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+import LandingScreen from './routes/LandingScreen.jsx'
+import { questionBank } from './data/questionBank.js'
 import NotFound from './routes/NotFound.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { useQuizStore } from './store/useQuizStore.js'
+import { useToast } from './context/ToastContext.jsx'
+import { mysqlEnabled } from './lib/mysqlApi.js'
+import { rememberDatabaseResult, refreshDatabaseHistory } from './utils/storage.js'
 import { Brain } from './components/icons/Icons.jsx'
+
+const ExploreScreen = lazy(() => import('./routes/ExploreScreen.jsx'))
+const CollectionsScreen = lazy(() => import('./routes/CollectionsScreen.jsx'))
+const ConfigScreen = lazy(() => import('./routes/ConfigScreen.jsx'))
+const AuthScreen = lazy(() => import('./routes/AuthScreen.jsx'))
+const QuizScreen = lazy(() => import('./routes/QuizScreen.jsx'))
+const ResultScreen = lazy(() => import('./routes/ResultScreen.jsx'))
+const HistoryScreen = lazy(() => import('./routes/HistoryScreen.jsx'))
+const ProfileScreen = lazy(() => import('./routes/ProfileScreen.jsx'))
+const DashboardScreen = lazy(() => import('./routes/DashboardScreen.jsx'))
+const StudyDeckScreen = lazy(() => import('./routes/StudyDeckScreen.jsx'))
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -33,7 +42,7 @@ class ErrorBoundary extends Component {
       return (
         <div style={{ textAlign: 'center', padding: '40px 20px' }}>
           <h2>Something went wrong</h2>
-          <p style={{ color: '#64748b', margin: '12px 0 24px' }}>
+          <p style={{ color: '#536560', margin: '12px 0 24px' }}>
             {this.state.error?.message || 'An unexpected error occurred.'}
           </p>
           <button
@@ -62,6 +71,7 @@ const defaultConfig = {
 
 export default function App() {
   const { user, loading } = useAuth()
+  const { showToast } = useToast()
   const { initUserSession } = useQuizStore()
   const [config, setConfig] = useState(defaultConfig)
   const [result, setResult] = useState(null)
@@ -70,7 +80,18 @@ export default function App() {
   // Sync user scoped storage in Zustand on auth change
   useEffect(() => {
     initUserSession(user?.id)
-  }, [user, initUserSession])
+    if (mysqlEnabled && user) {
+      refreshDatabaseHistory(user).then((result) => {
+        if (!result.success && result.error) showToast(result.error, 'error')
+      })
+    }
+  }, [user, initUserSession, showToast])
+
+  useEffect(() => {
+    const report = (event) => showToast(event.detail, 'error')
+    window.addEventListener('quizmaster-database-error', report)
+    return () => window.removeEventListener('quizmaster-database-error', report)
+  }, [showToast])
 
   const handleStart = useCallback(() => {
     setResult(null)
@@ -78,20 +99,22 @@ export default function App() {
   }, [navigate])
 
   const handleFinish = useCallback((quizResult) => {
+    if (mysqlEnabled && quizResult?.savedResult && user) {
+      quizResult = { ...quizResult, savedResult: rememberDatabaseResult(user.id, quizResult.savedResult) }
+    }
     setResult(quizResult)
     navigate('/result')
-  }, [navigate])
+  }, [navigate, user])
 
   const handleRestart = useCallback(() => {
     setResult(null)
-    setConfig((prev) => ({ ...prev, customQuestions: null }))
     navigate('/quiz')
   }, [navigate])
 
   const handleHome = useCallback(() => {
     setResult(null)
     setConfig(defaultConfig)
-    navigate('/')
+    navigate('/setup')
   }, [navigate])
 
   const handleViewHistory = useCallback(() => {
@@ -107,6 +130,7 @@ export default function App() {
       difficulty: prev.difficulty || 'all',
       count: wrongQuestions.length,
       customQuestions: wrongQuestions,
+      quizMode: 'RETRY',
     }))
     navigate('/quiz')
   }, [navigate])
@@ -119,7 +143,16 @@ export default function App() {
       difficulty: 'mixed',
       count: customQuestionsList.length,
       customQuestions: customQuestionsList,
+      quizMode: /cart/i.test(categoryTitle) ? 'CART' : 'CUSTOM',
     })
+    navigate('/quiz')
+  }, [navigate])
+
+  const handleStartSubject = useCallback((category, difficulty, count) => {
+    const questions = questionBank.filter(q => q.category === category &&
+      (difficulty === 'all' || q.difficulty === difficulty)).slice(0, count)
+    setResult(null)
+    setConfig({ category, difficulty, count: questions.length, customQuestions: questions, quizMode: 'CURATED' })
     navigate('/quiz')
   }, [navigate])
 
@@ -146,109 +179,36 @@ export default function App() {
 
   return (
     <div className="app">
-      <Navbar />
+      {user && <Navbar />}
       <ErrorBoundary>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              user ? (
-                <ConfigScreen
-                  config={config}
-                  setConfig={setConfig}
-                  onStart={handleStart}
-                  onViewHistory={handleViewHistory}
-                  onStartCustomQuiz={handleStartCustomQuiz}
-                />
-              ) : (
-                <AuthScreen defaultMode="signup" />
-              )
-            }
-          />
-          <Route
-            path="/quiz"
-            element={
-              user ? (
-                (config.category && config.difficulty) || config.customQuestions ? (
-                  <QuizScreen config={config} onFinish={handleFinish} />
-                ) : (
-                  <ConfigScreen
-                    config={config}
-                    setConfig={setConfig}
-                    onStart={handleStart}
-                    onViewHistory={handleViewHistory}
-                    onStartCustomQuiz={handleStartCustomQuiz}
-                  />
-                )
-              ) : (
-                <AuthScreen defaultMode="login" />
-              )
-            }
-          />
-          <Route
-            path="/result"
-            element={
-              user ? (
-                <ResultScreen
-                  result={result}
-                  config={config}
-                  onRestart={handleRestart}
-                  onHome={handleHome}
-                  onRetryWrong={handleRetryWrong}
-                  onViewHistory={handleViewHistory}
-                />
-              ) : (
-                <AuthScreen defaultMode="login" />
-              )
-            }
-          />
-          <Route
-            path="/dashboard"
-            element={
-              user ? (
-                <DashboardScreen onStartCustomQuiz={handleStartCustomQuiz} />
-              ) : (
-                <AuthScreen defaultMode="login" />
-              )
-            }
-          />
-          <Route
-            path="/deck"
-            element={
-              user ? (
-                <StudyDeckScreen onStartCustomQuiz={handleStartCustomQuiz} />
-              ) : (
-                <AuthScreen defaultMode="login" />
-              )
-            }
-          />
-          <Route
-            path="/history"
-            element={
-              user ? <HistoryScreen onHome={handleHome} /> : <AuthScreen defaultMode="login" />
-            }
-          />
-          <Route
-            path="/login"
-            element={<AuthScreen defaultMode="login" />}
-          />
-          <Route
-            path="/signup"
-            element={<AuthScreen defaultMode="signup" />}
-          />
-          <Route
-            path="/auth"
-            element={<AuthScreen defaultMode="signup" />}
-          />
-          <Route
-            path="/profile"
-            element={
-              user ? <ProfileScreen /> : <AuthScreen defaultMode="login" />
-            }
-          />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <Suspense fallback={<p role="status" className="qm-route-loading">Loading page...</p>}>
+          <Routes>
+            <Route path="/login" element={<AuthScreen defaultMode="login" />} />
+            <Route path="/signup" element={<AuthScreen defaultMode="signup" />} />
+            <Route path="/register" element={<AuthScreen defaultMode="signup" />} />
+            <Route path="/auth" element={<AuthScreen defaultMode="signup" />} />
+
+            {/* All functional pages require a signed-in account. */}
+            <Route element={<ProtectedRoute user={user} />}>
+              <Route path="/" element={<LandingScreen onStart={handleStartSubject} />} />
+              <Route path="/explore" element={<ExploreScreen onStart={handleStartSubject} />} />
+              <Route path="/manage" element={<CollectionsScreen onStart={handleStartCustomQuiz} />} />
+              <Route path="/setup" element={<ConfigScreen config={config} setConfig={setConfig}
+                onStart={handleStart} onViewHistory={handleViewHistory} onStartCustomQuiz={handleStartCustomQuiz} />} />
+              <Route path="/quiz" element={<QuizScreen config={config} onFinish={handleFinish} />} />
+              <Route path="/result" element={<ResultScreen result={result} config={config}
+                onRestart={handleRestart} onHome={handleHome} onRetryWrong={handleRetryWrong}
+                onViewHistory={handleViewHistory} />} />
+              <Route path="/dashboard" element={<DashboardScreen onStartCustomQuiz={handleStartCustomQuiz} />} />
+              <Route path="/deck/:tab?" element={<StudyDeckScreen onStartCustomQuiz={handleStartCustomQuiz} />} />
+              <Route path="/history" element={<HistoryScreen onHome={handleHome} />} />
+              <Route path="/profile" element={<ProfileScreen />} />
+            </Route>
+            <Route path="*" element={user ? <NotFound /> : <Navigate to="/login" replace />} />
+          </Routes>
+        </Suspense>
       </ErrorBoundary>
+      {user && <footer className="qm-site-footer"><span>QuizMaster · Learn something new every day.</span><span>FEE-II • Personalized learning</span></footer>}
     </div>
   )
 }

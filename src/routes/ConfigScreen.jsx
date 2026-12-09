@@ -68,8 +68,11 @@ export default function ConfigScreen({ config, setConfig, onStart, onViewHistory
     return () => window.removeEventListener('quizmaster-results-updated', handleUpdate)
   }, [])
 
+  // Invalidate the stored result snapshot when a storage event arrives.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const results = useMemo(() => getAllResults(user?.id), [user, resultsVersion])
   const recentResults = results.slice(0, 3)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const bestScore = useMemo(() => getBestScore(null, user?.id), [user, resultsVersion])
 
   useEffect(() => {
@@ -95,6 +98,7 @@ export default function ConfigScreen({ config, setConfig, onStart, onViewHistory
       difficulty: selectedDifficulty,
       count: selectedCount,
       customQuestions: null,
+      quizMode: 'CURATED',
     }))
     onStart()
   }
@@ -124,6 +128,7 @@ export default function ConfigScreen({ config, setConfig, onStart, onViewHistory
           difficulty: apiDifficulty,
           count: result.questions.length,
           customQuestions: result.questions,
+          quizMode: 'ONLINE',
         }))
         onStart()
       } else {

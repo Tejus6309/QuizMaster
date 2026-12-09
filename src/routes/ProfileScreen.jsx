@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import GitHubProfileViewer from '../components/GitHubProfileViewer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getAllResults } from '../utils/storage.js'
 import { formatTime } from '../utils/helpers.js'
@@ -181,7 +182,7 @@ export default function ProfileScreen() {
             </p>
 
             <div className="profile-account-type">
-              <span className="auth-type-pill auth-type-pill--supabase">
+              <span className="auth-type-pill auth-type-pill--mysql">
                 <span>Verified Scholar</span>
               </span>
             </div>
@@ -273,6 +274,8 @@ export default function ProfileScreen() {
             </div>
           </div>
 
+          <GitHubProfileViewer />
+
           {/* Recent Quiz Attempts */}
           <div className="profile-section-card">
             <div className="profile-section-header">
@@ -285,7 +288,7 @@ export default function ProfileScreen() {
             {results.length === 0 ? (
               <div className="profile-empty-history">
                 <p>No quiz attempts recorded yet.</p>
-                <Link to="/" className="btn btn--primary btn--sm">
+                <Link to="/setup" className="btn btn--primary btn--sm">
                   Start Your First Quiz
                 </Link>
               </div>

@@ -80,20 +80,15 @@ export default function Navbar() {
             <Brain />
           </div>
           <div className="qm-navbar__brand-text">
-            <span className="qm-navbar__title">QuizMaster</span>
+            <span className="qm-navbar__title">Quiz<span>Master</span></span>
           </div>
         </Link>
 
         {/* Navigation Links */}
         <div className="qm-navbar__links">
-          <Link
-            to="/"
-            className={`qm-navbar__link ${user && location.pathname === '/' ? 'qm-navbar__link--active' : ''}`}
-            aria-current={user && location.pathname === '/' ? 'page' : undefined}
-          >
-            Challenge Setup
-          </Link>
-
+          <Link to="/" className={'qm-navbar__link ' + (location.pathname === '/' ? 'qm-navbar__link--active' : '')}>Home</Link>
+          <Link to="/explore" className={'qm-navbar__link ' + (location.pathname === '/explore' ? 'qm-navbar__link--active' : '')}>Explore quizzes</Link>
+          <Link to="/setup" className={'qm-navbar__link ' + (location.pathname === '/setup' ? 'qm-navbar__link--active' : '')}>Challenge Setup</Link>
           <Link
             to="/dashboard"
             className={`qm-navbar__link ${user && location.pathname === '/dashboard' ? 'qm-navbar__link--active' : ''}`}
@@ -105,8 +100,8 @@ export default function Navbar() {
 
           <Link
             to="/deck"
-            className={`qm-navbar__link ${user && location.pathname === '/deck' ? 'qm-navbar__link--active' : ''}`}
-            aria-current={user && location.pathname === '/deck' ? 'page' : undefined}
+            className={`qm-navbar__link ${user && (location.pathname === '/deck' || location.pathname.startsWith('/deck/')) ? 'qm-navbar__link--active' : ''}`}
+            aria-current={user && (location.pathname === '/deck' || location.pathname.startsWith('/deck/')) ? 'page' : undefined}
           >
             <ShoppingBagIcon className="link-icon" />
             <span>Study Deck</span>
@@ -115,6 +110,7 @@ export default function Navbar() {
             )}
           </Link>
 
+          <Link to="/manage" className={'qm-navbar__link ' + (location.pathname === '/manage' ? 'qm-navbar__link--active' : '')}>Manage quizzes</Link>
           <Link
             to="/history"
             className={`qm-navbar__link ${user && location.pathname === '/history' ? 'qm-navbar__link--active' : ''}`}
@@ -149,7 +145,7 @@ export default function Navbar() {
                       <span className="qm-dropdown-menu__user-name">{userName}</span>
                       <span className="qm-dropdown-menu__user-email">{user.email}</span>
                       <div className="qm-dropdown-menu__badges">
-                        <span className="auth-type-badge auth-type-badge--supabase">
+                        <span className="auth-type-badge auth-type-badge--mysql">
                           Active Scholar
                         </span>
                       </div>
@@ -176,6 +172,9 @@ export default function Navbar() {
                     <span>Study Deck ({studyCart.length})</span>
                   </Link>
 
+                  <Link to="/manage" className="qm-dropdown-menu__item" onClick={() => setDropdownOpen(false)}>
+                    <Sparkles className="menu-item-icon" /><span>Manage quizzes</span>
+                  </Link>
                   <Link
                     to="/profile"
                     className="qm-dropdown-menu__item"

@@ -1,10 +1,13 @@
 export const categories = [
-  { id: 'science', name: 'Science', icon: '🔬', color: '#0ea5e9' },
-  { id: 'history', name: 'History', icon: '📜', color: '#d97706' },
-  { id: 'geography', name: 'Geography', icon: '🌍', color: '#059669' },
-  { id: 'movies', name: 'Movies & TV', icon: '🎬', color: '#dc2626' },
-  { id: 'sports', name: 'Sports', icon: '⚽', color: '#7c3aed' },
-  { id: 'music', name: 'Music', icon: '🎵', color: '#db2777' },
+  { id: 'science', name: 'Science', icon: '🔬', color: '#155e59' },
+  { id: 'history', name: 'History', icon: '📜', color: '#6b7155' },
+  { id: 'geography', name: 'Geography', icon: '🌍', color: '#51766d' },
+  { id: 'movies', name: 'Movies & TV', icon: '🎬', color: '#576b56' },
+  { id: 'sports', name: 'Sports', icon: '⚽', color: '#173f40' },
+  { id: 'music', name: 'Music', icon: '🎵', color: '#446a5d' },
+  {"id": "tech", "name": "Technology", "icon": "⌨", "color": "#155e59"},
+  {"id": "math", "name": "Mathematics", "icon": "∑", "color": "#667250"},
+  {"id": "general", "name": "General Knowledge", "icon": "★", "color": "#536560"},
 ]
 
 export const difficultyLevels = [
@@ -734,4 +737,16 @@ export const questionBank = [
     correctIndex: 1,
     explanation: 'Michael Jackson\'s "Thriller" (1982) is estimated to have sold over 70 million copies.',
   },
+  // Technology
+  {"id": "tech-new-1", "category": "tech", "difficulty": "easy", "question": "Which language styles web pages?", "options": ["HTML", "CSS", "SQL", "Python"], "correctIndex": 1, "explanation": "CSS controls the visual presentation of HTML."},
+  {"id": "tech-new-2", "category": "tech", "difficulty": "medium", "question": "Which data structure follows FIFO?", "options": ["Stack", "Queue", "Tree", "Graph"], "correctIndex": 1, "explanation": "A queue processes items in first-in, first-out order."},
+  {"id": "tech-new-3", "category": "tech", "difficulty": "medium", "question": "What does HTTP stand for?", "options": ["Hypertext Transfer Protocol", "High Transfer Text Process", "Host Text Transfer Port", "Hyperlink Type Protocol"], "correctIndex": 0, "explanation": "HTTP is the protocol used to transfer web resources."},
+  // Mathematics
+  {"id": "math-new-1", "category": "math", "difficulty": "easy", "question": "What is 15% of 200?", "options": ["15", "20", "30", "40"], "correctIndex": 2, "explanation": "200 multiplied by 0.15 equals 30."},
+  {"id": "math-new-2", "category": "math", "difficulty": "medium", "question": "Solve 2x + 6 = 18.", "options": ["3", "6", "9", "12"], "correctIndex": 1, "explanation": "Subtract 6, then divide by 2."},
+  {"id": "math-new-3", "category": "math", "difficulty": "hard", "question": "What is the derivative of x squared?", "options": ["x", "2x", "x cubed", "2"], "correctIndex": 1, "explanation": "Apply the power rule."},
+  // General Knowledge
+  {"id": "general-new-1", "category": "general", "difficulty": "easy", "question": "How many days are in a leap year?", "options": ["364", "365", "366", "367"], "correctIndex": 2, "explanation": "A leap year has an extra day in February."},
+  {"id": "general-new-2", "category": "general", "difficulty": "easy", "question": "Which instrument has black and white keys?", "options": ["Violin", "Piano", "Flute", "Drum"], "correctIndex": 1, "explanation": "A piano has a keyboard with black and white keys."},
+  {"id": "general-new-3", "category": "general", "difficulty": "easy", "question": "Which sport uses a shuttlecock?", "options": ["Tennis", "Cricket", "Badminton", "Hockey"], "correctIndex": 2, "explanation": "Players strike a shuttlecock over a net in badminton."},
 ]

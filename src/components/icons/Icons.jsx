@@ -320,22 +320,6 @@ export function GitHubIcon({ className = '' }) {
   )
 }
 
-export function SupabaseIcon({ className = '' }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none">
-      <path
-        d="M13.44 2.14a1.2 1.2 0 0 0-1.88.98v8.38H3.6a1.2 1.2 0 0 0-1.06 1.76l8.96 16.6a1.2 1.2 0 0 0 2.12-.98v-8.38h7.96a1.2 1.2 0 0 0 1.06-1.76L13.44 2.14z"
-        fill="url(#supabase-grad)"
-      />
-      <defs>
-        <linearGradient id="supabase-grad" x1="2.5" y1="2" x2="22.5" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#24e394" />
-          <stop offset="1" stopColor="#00c870" />
-        </linearGradient>
-      </defs>
-    </svg>
-  )
-}
 
 export function Cloud({ className = '' }) {
   return (

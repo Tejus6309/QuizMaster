@@ -1,0 +1,79 @@
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { jest, test, expect, afterEach } from '@jest/globals'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import ProtectedRoute from '../src/components/ProtectedRoute.jsx'
+import App from '../src/App.jsx'
+import { AuthProvider } from '../src/context/AuthContext.jsx'
+import { ToastProvider } from '../src/context/ToastContext.jsx'
+
+const originalFetch = globalThis.fetch
+afterEach(() => { globalThis.fetch = originalFetch })
+
+test('protected route redirects visitors to login', () => {
+  render(<MemoryRouter initialEntries={['/dashboard']}><Routes>
+    <Route path="/login" element={<h1>Login required</h1>} />
+    <Route element={<ProtectedRoute user={null} />}>
+      <Route path="/dashboard" element={<h1>Private dashboard</h1>} />
+    </Route>
+  </Routes></MemoryRouter>)
+  expect(screen.getByText('Login required')).toBeInTheDocument()
+  expect(screen.queryByText('Private dashboard')).not.toBeInTheDocument()
+})
+
+test('signed-in user can visit protected pages', () => {
+  render(<MemoryRouter initialEntries={['/dashboard']}><Routes>
+    <Route element={<ProtectedRoute user={{ id: '1' }} />}>
+      <Route path="/dashboard" element={<h1>Private dashboard</h1>} />
+    </Route>
+  </Routes></MemoryRouter>)
+  expect(screen.getByText('Private dashboard')).toBeInTheDocument()
+})
+
+function mountApp(user) {
+  globalThis.fetch = jest.fn(async url => ({
+    ok: true,
+    json: async () => url.endsWith('/auth/me') ? { user } :
+      url.endsWith('/deck') ? { studyCart: [], customQuestions: [] } : [],
+  }))
+  return render(<MemoryRouter><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>)
+}
+
+test('first screen is login and registration without the navbar', async () => {
+  mountApp(null)
+  await screen.findByRole('button', { name: 'Sign In to QuizMaster' })
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  expect(screen.queryByText('THE DAILY CHALLENGE')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Create Account' }))
+  expect(screen.getByRole('button', { name: 'Create Your Account' })).toBeInTheDocument()
+})
+
+test('app shows full navigation and quiz options after login', async () => {
+  mountApp({ id: '1', email: 'student@example.com', user_metadata: { full_name: 'Student' } })
+  await screen.findByRole('navigation')
+  expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Manage quizzes' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /start a quiz/i })).toBeInTheDocument()
+  await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledWith('/api/history', expect.anything()))
+})
+
+
+test('login reveals navigation and logout returns to login screen', async () => {
+  const account = { id: '2', email: 'student@example.com', user_metadata: { full_name: 'Student' } }
+  globalThis.fetch = jest.fn(async url => ({
+    ok: true,
+    json: async () => url.endsWith('/auth/me') ? { user: null } :
+      url.endsWith('/auth/login') ? { user: account } :
+      url.endsWith('/deck') ? { studyCart: [], customQuestions: [] } : [],
+  }))
+  render(<MemoryRouter><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>)
+  fireEvent.change(await screen.findByLabelText('Email Address'), { target: { value: account.email } })
+  fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'example123' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In to QuizMaster' }))
+  await screen.findByRole('link', { name: /start a quiz/i })
+  expect(screen.getByRole('navigation')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /student/i }))
+  fireEvent.click(screen.getByRole('button', { name: /sign out/i }))
+  await screen.findByRole('button', { name: 'Sign In to QuizMaster' })
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
+

@@ -4,12 +4,9 @@ import ResultSummary from '../components/ResultSummary.jsx'
 import ReviewList from '../components/ReviewList.jsx'
 import Breadcrumbs from '../components/common/Breadcrumbs.jsx'
 import { RotateCcw, Home, Trophy, HistoryIcon, RefreshCw } from '../components/icons/Icons.jsx'
-import { saveResult } from '../utils/storage.js'
 import { categories } from '../data/questionBank.js'
-import { useAuth } from '../context/AuthContext.jsx'
 import { useQuizStore } from '../store/useQuizStore.js'
 import { useToast } from '../context/ToastContext.jsx'
-import { syncQuizResultToSupabase } from '../lib/supabase.js'
 
 function ShoppingBagIcon({ className = '' }) {
   return (
@@ -22,14 +19,13 @@ function ShoppingBagIcon({ className = '' }) {
 }
 
 export default function ResultScreen({ result, config, onRestart, onHome, onRetryWrong, onViewHistory }) {
-  const { user } = useAuth()
-  const { addToCart } = useQuizStore()
+  const { addToCart, isInCart } = useQuizStore()
   const { showToast } = useToast()
   const [showReview, setShowReview] = useState(false)
-  const [savedEntry, setSavedEntry] = useState(null)
+  const savedEntry = result?.savedResult
   const savedRef = useRef(null)
 
-  const { correctCount, incorrectCount, skippedCount, percentage, accuracy } = useMemo(() => {
+  const { correctCount, skippedCount, percentage, accuracy } = useMemo(() => {
     if (!result || !result.questions || !result.answers) {
       return { correctCount: 0, incorrectCount: 0, skippedCount: 0, percentage: 0, accuracy: 0 }
     }
@@ -96,57 +92,21 @@ export default function ResultScreen({ result, config, onRestart, onHome, onRetr
   useEffect(() => {
     if (result && savedRef.current !== result) {
       savedRef.current = result
-
-      const entry = saveResult(
-        {
-          id: result.id || `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          userId: user?.id || 'guest',
-          userEmail: user?.email || 'guest',
-          categoryName,
-          difficulty:
-            result.config?.difficulty ||
-            config?.difficulty ||
-            result.questions[0]?.difficulty ||
-            'Medium',
-          percentage,
-          accuracy,
-          correct: correctCount,
-          incorrect: incorrectCount,
-          skipped: skippedCount,
-          total: result.questions.length,
-          time: result.totalTime,
-          date: new Date().toISOString(),
-        },
-        user?.id
-      )
-
-      setSavedEntry(entry)
-
-      if (entry && user) {
-        syncQuizResultToSupabase(entry, user)
-      }
-
-      if (percentage >= 80) {
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 },
-        })
-      }
+      if (percentage >= 80) confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } })
     }
-  }, [result, categoryName, percentage, accuracy, correctCount, incorrectCount, skippedCount, user])
+  }, [result, percentage])
 
-  const handleAddAllWrongToCart = () => {
+  const handleAddAllWrongToCart = async () => {
+    const missing = wrongQuestions.filter((question) => !isInCart(question.id))
+    if (!missing.length) {
+      showToast('All missed questions are already in your Study Cart!', 'info')
+      return
+    }
     let addedCount = 0
-    wrongQuestions.forEach((q) => {
-      if (addToCart(q)) addedCount++
-    })
-    showToast(
-      addedCount > 0
-        ? `Added ${addedCount} tricky question(s) to your Study Cart!`
-        : 'All missed questions are already in your Study Cart!',
-      addedCount > 0 ? 'success' : 'info'
-    )
+    for (const q of missing) {
+      if (await addToCart(q)) addedCount++
+    }
+    if (addedCount) showToast(`Added ${addedCount} tricky question(s) to your Study Cart!`, 'success')
   }
 
   if (!result) {

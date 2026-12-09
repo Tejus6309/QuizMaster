@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useQuestionBank } from '../hooks/useQuestionBank.js'
+import { useDatabaseAttempt } from '../hooks/useDatabaseAttempt.js'
+import { mysqlEnabled } from '../lib/mysqlApi.js'
 import { useQuizTimer } from '../hooks/useQuizTimer.js'
 import QuestionCard from '../components/QuestionCard.jsx'
 import QuestionPalette from '../components/QuestionPalette.jsx'
@@ -24,6 +26,7 @@ function ShoppingBagIcon({ className = '' }) {
 
 export default function QuizScreen({ config, onFinish }) {
   const questions = useQuestionBank(config)
+  const { ready, error: startError, retryStart, offset, submit } = useDatabaseAttempt(questions, config)
   const { addToCart, removeFromCart, isInCart } = useQuizStore()
   const { showToast } = useToast()
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -36,11 +39,29 @@ export default function QuizScreen({ config, onFinish }) {
   const [showPalette, setShowPalette] = useState(false)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
 
+  const [submitting, setSubmitting] = useState(false)
+  const [finishError, setFinishError] = useState(null)
+  const submittingRef = useRef(false)
+  const timings = useRef([])
   const autoAdvanceTimeoutRef = useRef(null)
 
-  const handleFinishQuiz = useCallback(() => {
+  const handleFinishQuiz = useCallback(async () => {
+    if (submittingRef.current || !ready) return
+    submittingRef.current = true
+    setSubmitting(true)
+    setFinishError(null)
     const finalAnswers = questions.map((_, i) => (answers[i] !== undefined ? answers[i] : null))
+    let savedResult
+    try {
+      if (mysqlEnabled) savedResult = await submit(finalAnswers, timings.current)
+    } catch (error) {
+      setFinishError(error.message)
+      submittingRef.current = false
+      setSubmitting(false)
+      return
+    }
     onFinish({
+      savedResult,
       id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       questions,
       answers: finalAnswers,
@@ -48,7 +69,7 @@ export default function QuizScreen({ config, onFinish }) {
       totalTime,
       config,
     })
-  }, [questions, answers, markedForReview, totalTime, config, onFinish])
+  }, [questions, answers, markedForReview, totalTime, config, onFinish, ready, submit])
 
   const goToNext = useCallback(() => {
     setTimeoutNotice(false)
@@ -83,27 +104,27 @@ export default function QuizScreen({ config, onFinish }) {
     }
   }, [showResult, currentIndex, autoAdvance, goToNext])
 
-  const isTimerRunning = !showResult && !timeoutNotice && !confirmSubmit && questions.length > 0 && currentIndex < questions.length
+  const isTimerRunning = ready && !submitting && !finishError && !showResult && !timeoutNotice && !confirmSubmit && questions.length > 0 && currentIndex < questions.length
   const { timeLeft, reset } = useQuizTimer(TIME_PER_QUESTION, handleTimeout, isTimerRunning)
 
   useEffect(() => {
     if (questions.length > 0 && currentIndex < questions.length) {
-      reset()
+      if (ready) reset()
     }
     return () => {
       if (autoAdvanceTimeoutRef.current) clearTimeout(autoAdvanceTimeoutRef.current)
     }
-  }, [currentIndex, questions.length, reset])
+  }, [currentIndex, questions.length, ready, reset])
 
 
   useEffect(() => {
-    if (questions.length > 0) {
+    if (ready && questions.length > 0 && !submitting && !finishError) {
       const interval = setInterval(() => {
         setTotalTime((t) => t + 1)
       }, 1000)
       return () => clearInterval(interval)
     }
-  }, [questions.length])
+  }, [questions.length, ready, submitting, finishError])
 
   if (questions.length === 0) {
     return (
@@ -118,6 +139,19 @@ export default function QuizScreen({ config, onFinish }) {
     )
   }
 
+  if (!ready || submitting || finishError) {
+    return (
+      <div className="quiz-screen">
+        <div className="quiz-screen__empty" role="status">
+          <p>{startError || finishError || (submitting ? 'Saving your attempt…' : 'Starting your quiz…')}</p>
+          {startError && <button className="btn btn--primary" onClick={retryStart}>Retry start</button>}
+          {finishError && <button className="btn btn--primary" onClick={handleFinishQuiz}>Retry submission</button>}
+          {startError && <button className="btn btn--secondary" onClick={() => onFinish(null)}>Back to start</button>}
+        </div>
+      </div>
+    )
+  }
+
   const question = questions[currentIndex]
   if (!question) return null
   const selectedOption = answers[currentIndex] !== undefined ? answers[currentIndex] : null
@@ -125,7 +159,8 @@ export default function QuizScreen({ config, onFinish }) {
   const isMarked = !!markedForReview[currentIndex]
 
   const handleSelect = (index) => {
-    if (showResult && answers[currentIndex] !== undefined && answers[currentIndex] !== null) return
+    if (timeLeft <= 0 || (showResult && answers[currentIndex] != null)) return
+    timings.current[currentIndex] = { secondsUsed: TIME_PER_QUESTION - timeLeft, offset: offset() }
     setAnswers((prev) => {
       const next = [...prev]
       next[currentIndex] = index
@@ -328,12 +363,12 @@ export default function QuizScreen({ config, onFinish }) {
               <button
                 type="button"
                 className={`sidebar-flag-btn ${isInCart(question.id) ? 'sidebar-flag-btn--active' : ''}`}
-                onClick={() => {
+                onClick={async () => {
                   if (isInCart(question.id)) {
-                    removeFromCart(question.id)
+                    if (!await removeFromCart(question.id)) return
                     showToast('Question removed from Study Cart', 'info')
                   } else {
-                    addToCart(question)
+                    if (!await addToCart(question)) return
                     showToast('Question saved to Study Cart!', 'success')
                   }
                 }}

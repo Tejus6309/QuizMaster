@@ -2,23 +2,23 @@
 @import './components.css';
 
 :root {
-  --color-primary: #0ea5e9;
-  --color-primary-dark: #0284c7;
-  --color-primary-light: #e0f2fe;
-  --color-secondary: #64748b;
-  --color-accent: #f59e0b;
+  --color-primary: #155e59;
+  --color-primary-dark: #104744;
+  --color-primary-light: #c6dfd8;
+  --color-secondary: #536560;
+  --color-accent: #c6dfd8;
   --color-success: #059669;
   --color-success-light: #d1fae5;
-  --color-warning: #f59e0b;
+  --color-warning: #d97706;
   --color-warning-light: #fef3c7;
   --color-error: #dc2626;
   --color-error-light: #fee2e2;
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-text: #0f172a;
-  --color-text-muted: #64748b;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-bg: #f1e7d5;
+  --color-surface: #fbf5e8;
+  --color-text: #173f40;
+  --color-text-muted: #536560;
+  --color-border: #d6cbb7;
+  --color-border-strong: #b7ad99;
   --radius-sm: 12px;
   --radius-md: 12px;
   --radius-lg: 22px;
@@ -41,15 +41,15 @@ html, body {
 
 body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f8fafc;
+  background-color: #f1e7d5;
   background-image: 
     url('/education-pattern.svg'),
-    radial-gradient(circle at 12% 18%, rgba(14, 165, 233, 0.12) 0%, transparent 50%),
-    radial-gradient(circle at 88% 22%, rgba(99, 102, 241, 0.10) 0%, transparent 50%),
-    radial-gradient(circle at 50% 55%, rgba(245, 158, 11, 0.06) 0%, transparent 60%),
-    radial-gradient(circle at 18% 85%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 85% 85%, rgba(14, 165, 233, 0.10) 0%, transparent 50%),
-    linear-gradient(180deg, #edf5ff 0%, #f8fafc 50%, #f0f4f9 100%);
+    radial-gradient(circle at 12% 18%, rgba(21, 94, 89, 0.12) 0%, transparent 50%),
+    radial-gradient(circle at 88% 22%, rgba(23, 63, 64, 0.10) 0%, transparent 50%),
+    radial-gradient(circle at 50% 55%, rgba(217, 119, 6, 0.06) 0%, transparent 60%),
+    radial-gradient(circle at 18% 85%, rgba(198, 223, 216, 0.16) 0%, transparent 50%),
+    radial-gradient(circle at 85% 85%, rgba(21, 94, 89, 0.10) 0%, transparent 50%),
+    linear-gradient(180deg, #fbf5e8 0%, #f1e7d5 50%, #f1e7d5 100%);
   background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   background-position: center center, top left, top right, center center, bottom left, bottom right, center center;
   background-size: 280px 280px, cover, cover, cover, cover, cover, cover;
@@ -125,7 +125,7 @@ body {
 .config-header__title {
   font-size: 2.5rem;
   font-weight: 900;
-  background: linear-gradient(135deg, var(--color-primary), #6366f1);
+  background: linear-gradient(135deg, var(--color-primary), #173f40);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -169,7 +169,7 @@ body {
 .config-header__history-btn svg {
   width: 17px;
   height: 17px;
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
 }
 
 .config-header__history-badge {
@@ -442,21 +442,21 @@ body {
   padding: 16px 28px;
   border: none;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--color-primary), #0284c7);
-  color: white;
+  background: var(--color-primary);
+  color: #fbf5e8;
   font-family: inherit;
   font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: 0.01em;
   cursor: pointer;
   transition: all var(--transition);
-  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
+  box-shadow: 0 6px 20px rgba(21, 94, 89, 0.35);
   margin-top: 6px;
 }
 
 .config-screen__start-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(14, 165, 233, 0.45);
+  box-shadow: 0 8px 25px rgba(21, 94, 89, 0.45);
 }
 
 .config-screen__start-btn:active {
@@ -633,7 +633,7 @@ body {
 .recent-item__score {
   font-weight: 800;
   font-size: 1.05rem;
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
 }
 
 .recent-item__score--high {
@@ -776,7 +776,7 @@ body {
 
 .progress-bar__fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--color-primary), #6366f1);
+  background: linear-gradient(90deg, var(--color-primary), #173f40);
   border-radius: 999px;
   transition: width 400ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -912,7 +912,7 @@ body {
 }
 
 .sidebar-stat-chip--answered .sidebar-stat-val {
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
 }
 
 .sidebar-stat-chip--marked .sidebar-stat-val {
@@ -1120,7 +1120,7 @@ body {
 
 .option-button:hover:not(:disabled) {
   border-color: var(--color-primary);
-  background: #f0f9ff;
+  background: #e3eee3;
   transform: translateY(-2px);
   box-shadow: var(--shadow-sm);
 }
@@ -1148,7 +1148,7 @@ body {
 .option-button:hover:not(:disabled) .option-button__letter {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: #fbf5e8;
 }
 
 .option-button__text {
@@ -1297,15 +1297,15 @@ body {
 }
 
 .result-summary__grade--B {
-  background: linear-gradient(135deg, #0ea5e9, #0284c7);
+  background: linear-gradient(135deg, #155e59, #104744);
 }
 
 .result-summary__grade--C {
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  background: linear-gradient(135deg, #173f40, #173f40);
 }
 
 .result-summary__grade--D {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
+  background: linear-gradient(135deg, #d97706, #d97706);
 }
 
 .result-summary__grade--F {
@@ -1387,13 +1387,13 @@ body {
 
 .btn--primary {
   background: var(--color-primary);
-  color: white;
+  color: #fbf5e8;
 }
 
 .btn--primary:hover {
-  background: var(--color-primary-dark);
+  background: #104744;
   transform: translateY(-2px);
-  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+  box-shadow: 0 4px 14px rgba(21, 94, 89, 0.35);
 }
 
 .btn--secondary {
@@ -1554,7 +1554,7 @@ body {
 .not-found__code {
   font-size: 5rem;
   font-weight: 800;
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
 }
 
 .not-found__text {
@@ -1613,14 +1613,14 @@ body {
 
 /* ===== Additional Utility Buttons & Badges ===== */
 .btn--accent {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
+  background: linear-gradient(135deg, #d97706, #d97706);
   color: white;
 }
 
 .btn--accent:hover {
   background: linear-gradient(135deg, #d97706, #b45309);
   transform: translateY(-2px);
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
 }
 
 .btn--success {
@@ -1663,7 +1663,7 @@ body {
 .btn-link {
   background: none;
   border: none;
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
   font-family: inherit;
   font-size: 0.85rem;
   font-weight: 600;
@@ -1852,7 +1852,7 @@ body {
 .quiz-screen__modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(23, 63, 64, 0.5);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -1987,7 +1987,7 @@ body {
 
 .question-palette__btn:hover {
   border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
 }
 
 .question-palette__btn--answered {
@@ -2043,11 +2043,11 @@ body {
 .stat-icon {
   width: 18px;
   height: 18px;
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
 }
 
 .result-screen__trophy--pb {
-  color: #f59e0b;
+  color: #d97706;
   animation: pulse 1.5s infinite;
 }
 
@@ -2097,7 +2097,7 @@ body {
 .filter-chip--active {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: #fbf5e8;
 }
 
 .review-item__badge-group {
@@ -2259,10 +2259,10 @@ body {
   align-items: center;
   gap: 20px;
   padding: 22px 28px;
-  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  background: var(--color-primary);
   border-radius: var(--radius-lg);
-  color: white;
-  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.25);
+  color: #fbf5e8;
+  box-shadow: 0 8px 24px rgba(21, 94, 89, 0.25);
 }
 
 .history-screen__pb-icon-box {
@@ -2339,19 +2339,19 @@ body {
 }
 
 .history-stat-icon--amber {
-  color: #f59e0b;
+  color: #d97706;
 }
 
 .history-stat-icon--cyan {
-  color: #06b6d4;
+  color: var(--color-primary-dark);
 }
 
 .history-stat-icon--indigo {
-  color: #6366f1;
+  color: #173f40;
 }
 
 .history-stat-icon--rose {
-  color: #f43f5e;
+  color: #104744;
 }
 
 .history-stat-data {
@@ -2518,7 +2518,7 @@ body {
 .history-card__score-val {
   font-size: 1.6rem;
   font-weight: 900;
-  color: var(--color-primary);
+  color: var(--color-primary-dark);
   line-height: 1;
 }
 
@@ -2560,3 +2560,6 @@ body {
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
 }
+/* Sand beige / deep teal palette: shared interactive accents. */
+.btn--primary,.config-screen__start-btn,.qm-btn-signup,.auth-submit-btn { color:#fbf5e8; }
+.btn--primary:hover,.config-screen__start-btn:hover,.qm-btn-signup:hover,.auth-submit-btn:hover { color:#fbf5e8; }

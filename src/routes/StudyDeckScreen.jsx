@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useMemo, useCallback } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuizStore } from '../store/useQuizStore.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { questionBank, categories, difficultyLevels } from '../data/questionBank.js'
@@ -7,7 +7,9 @@ import Breadcrumbs from '../components/common/Breadcrumbs.jsx'
 import Tabs from '../components/common/Tabs.jsx'
 import Modal from '../components/common/Modal.jsx'
 import Pagination from '../components/common/Pagination.jsx'
+import InfiniteScroll from '../components/common/InfiniteScroll.jsx'
 import SearchInput from '../components/common/SearchInput.jsx'
+import { useDebounce } from '../hooks/useDebounce.js'
 import TextInput from '../components/common/TextInput.jsx'
 import SelectField from '../components/common/SelectField.jsx'
 import TextareaField from '../components/common/TextareaField.jsx'
@@ -59,7 +61,7 @@ function CompassIcon({ className = '' }) {
 
 const emptyQuestionForm = {
   question: '',
-  category: 'general',
+  category: categories[0].id,
   difficulty: 'medium',
   option1: '',
   option2: '',
@@ -85,7 +87,9 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
   } = useQuizStore()
 
   // Tab State
-  const [activeTab, setActiveTab] = useState('cart') // 'cart' | 'crud' | 'explorer'
+  const { tab } = useParams()
+  const activeTab = ['cart', 'crud', 'explorer'].includes(tab) ? tab : 'cart'
+  const setActiveTab = (nextTab) => navigate('/deck/' + nextTab)
 
   // Modal States
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -99,12 +103,15 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
   const [formTouched, setFormTouched] = useState({})
 
   // Explorer & Search State
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchText, setSearchText] = useState('')
+  const searchQuery = useDebounce(searchText)
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [selectedDifficulty, setSelectedDifficulty] = useState('all')
   const [sortOrder, setSortOrder] = useState('default')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(8)
+  const [scrollMode, setScrollMode] = useState(false)
+  const loadMore = useCallback(() => setPage((previous) => previous + 1), [])
 
   const tabs = [
     {
@@ -161,13 +168,9 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
   }
 
   const handleFormFieldChange = (field, value) => {
-    setFormData((prev) => {
-      const updated = { ...prev, [field]: value }
-      if (formTouched[field]) {
-        setFormErrors(validateForm(updated))
-      }
-      return updated
-    })
+    const updated = { ...formData, [field]: value }
+    setFormData(updated)
+    if (formTouched[field]) setFormErrors(validateForm(updated))
   }
 
   const handleBlur = (field) => {
@@ -201,7 +204,7 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
     setIsCreateModalOpen(true)
   }
 
-  const handleSaveQuestion = (e) => {
+  const handleSaveQuestion = async (e) => {
     e.preventDefault()
     const allTouched = Object.keys(emptyQuestionForm).reduce((acc, k) => ({ ...acc, [k]: true }), {})
     setFormTouched(allTouched)
@@ -231,19 +234,19 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
     }
 
     if (editingQuestion) {
-      updateCustomQuestion(editingQuestion.id, questionPayload)
+      if (!await updateCustomQuestion(editingQuestion.id, questionPayload)) return
       showToast('Question updated successfully!', 'success')
     } else {
-      addCustomQuestion(questionPayload)
+      if (!await addCustomQuestion(questionPayload)) return
       showToast('New question created and added to your bank!', 'success')
     }
 
     setIsCreateModalOpen(false)
   }
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     if (deleteConfirmId) {
-      deleteCustomQuestion(deleteConfirmId)
+      if (!await deleteCustomQuestion(deleteConfirmId)) return
       showToast('Question deleted from custom bank', 'info')
       setDeleteConfirmId(null)
     }
@@ -289,9 +292,9 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
 
   // Paginated slice for Explorer
   const paginatedQuestions = useMemo(() => {
-    const startIndex = (page - 1) * pageSize
-    return filteredExplorerQuestions.slice(startIndex, startIndex + pageSize)
-  }, [filteredExplorerQuestions, page, pageSize])
+    const startIndex = scrollMode ? 0 : (page - 1) * pageSize
+    return filteredExplorerQuestions.slice(startIndex, page * pageSize)
+  }, [filteredExplorerQuestions, page, pageSize, scrollMode])
 
   const categoryOptions = [
     { value: 'all', label: 'All Categories' },
@@ -300,7 +303,7 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
 
   const difficultyOptions = [
     { value: 'all', label: 'All Difficulties' },
-    ...difficultyLevels.map((d) => ({ value: d.id, label: d.name })),
+    ...difficultyLevels.filter((d) => d.id !== 'all').map((d) => ({ value: d.id, label: d.name })),
   ]
 
   return (
@@ -440,8 +443,8 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
                     <button
                       type="button"
                       className="qm-deck-card__remove-btn"
-                      onClick={() => {
-                        removeFromCart(q.id)
+                      onClick={async () => {
+                        if (!await removeFromCart(q.id)) return
                         showToast('Removed question from Study Cart', 'info')
                       }}
                     >
@@ -583,10 +586,8 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
           <div className="qm-explorer-toolbar">
             <SearchInput
               placeholder="Search question text or explanations (debounced)..."
-              onDebouncedChange={(val) => {
-                setSearchQuery(val)
-                setPage(1)
-              }}
+              value={searchText}
+              onChange={(value) => { setSearchText(value); setPage(1) }}
               className="qm-explorer-search"
             />
 
@@ -632,7 +633,7 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
                 <ArrowUpDown className="qm-filter-icon qm-sort-icon" />
                 <select
                   value={sortOrder}
-                  onChange={(e) => setSortOrder(e.target.value)}
+                  onChange={(e) => { setSortOrder(e.target.value); setPage(1) }}
                   className="qm-select-styled"
                   aria-label="Sort question bank"
                 >
@@ -644,6 +645,15 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
             </div>
           </div>
 
+          <div className="qm-scroll-toggle">
+            <label>
+              <input type="checkbox" checked={scrollMode} onChange={(e) => {
+                setScrollMode(e.target.checked)
+                setPage(1)
+              }} /> Infinite scroll
+            </label>
+          </div>
+
           {/* Results Grid */}
           {paginatedQuestions.length === 0 ? (
             <div className="qm-empty-cart-card">
@@ -652,9 +662,10 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
                 type="button"
                 className="btn btn--secondary"
                 onClick={() => {
-                  setSearchQuery('')
+                  setSearchText('')
                   setSelectedCategory('all')
                   setSelectedDifficulty('all')
+                  setPage(1)
                 }}
               >
                 Reset Filters
@@ -665,6 +676,7 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
               <div className="qm-cards-grid">
                 {paginatedQuestions.map((q) => {
                   const inCart = isInCart(q.id)
+                  const options = q.options.map((opt, index) => ({ opt, isCorrect: index === q.correctIndex }))
 
                   return (
                     <div key={q.id} className="qm-deck-card">
@@ -678,7 +690,7 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
                       <h3 className="qm-deck-card__question">{q.question}</h3>
 
                       <div className="qm-deck-card__options">
-                        {q.options?.map((opt, optIdx) => (
+                        {options.map((opt, optIdx) => (
                           <div
                             key={optIdx}
                             className={`qm-deck-card__option ${opt.isCorrect ? 'qm-deck-card__option--correct' : ''}`}
@@ -704,12 +716,12 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
                         <button
                           type="button"
                           className={`btn btn--sm ${inCart ? 'btn--secondary' : 'btn--primary'} qm-btn-flex`}
-                          onClick={() => {
+                          onClick={async () => {
                             if (inCart) {
-                              removeFromCart(q.id)
+                              if (!await removeFromCart(q.id)) return
                               showToast('Removed from Study Cart', 'info')
                             } else {
-                              addToCart(q)
+                              if (!await addToCart({ ...q, options })) return
                               showToast('Added to Study Cart!', 'success')
                             }
                           }}
@@ -723,20 +735,27 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
                 })}
               </div>
 
-              {/* Numbered Pagination */}
-              <Pagination
-                currentPage={page}
-                totalItems={filteredExplorerQuestions.length}
-                pageSize={pageSize}
-                onPageChange={(newPage) => {
-                  setPage(newPage)
-                  window.scrollTo({ top: 300, behavior: 'smooth' })
-                }}
-                onPageSizeChange={(newSize) => {
-                  setPageSize(newSize)
-                  setPage(1)
-                }}
-              />
+              {scrollMode ? (
+                <InfiniteScroll
+                  key={page}
+                  hasMore={paginatedQuestions.length < filteredExplorerQuestions.length}
+                  onLoadMore={loadMore}
+                />
+              ) : (
+                <Pagination
+                  currentPage={page}
+                  totalItems={filteredExplorerQuestions.length}
+                  pageSize={pageSize}
+                  onPageChange={(newPage) => {
+                    setPage(newPage)
+                    window.scrollTo({ top: 300, behavior: 'smooth' })
+                  }}
+                  onPageSizeChange={(newSize) => {
+                    setPageSize(newSize)
+                    setPage(1)
+                  }}
+                />
+              )}
             </>
           )}
         </section>
@@ -801,7 +820,7 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
               value={formData.difficulty}
               onChange={(e) => handleFormFieldChange('difficulty', e.target.value)}
               onBlur={() => handleBlur('difficulty')}
-              options={difficultyLevels.map((d) => ({ value: d.id, label: d.name }))}
+              options={difficultyLevels.filter((d) => d.id !== 'all').map((d) => ({ value: d.id, label: d.name }))}
               error={formErrors.difficulty}
               touched={formTouched.difficulty}
               required
@@ -917,8 +936,8 @@ export default function StudyDeckScreen({ onStartCustomQuiz }) {
             <button
               type="button"
               className="btn btn--danger"
-              onClick={() => {
-                clearCart()
+              onClick={async () => {
+                if (!await clearCart()) return
                 showToast('Study Cart has been cleared', 'info')
                 setClearCartConfirm(false)
               }}
