@@ -59,12 +59,16 @@ test('app shows full navigation and quiz options after login', async () => {
 
 test('login reveals navigation and logout returns to login screen', async () => {
   const account = { id: '2', email: 'student@example.com', user_metadata: { full_name: 'Student' } }
-  globalThis.fetch = jest.fn(async url => ({
-    ok: true,
-    json: async () => url.endsWith('/auth/me') ? { user: null } :
-      url.endsWith('/auth/login') ? { user: account } :
-      url.endsWith('/deck') ? { studyCart: [], customQuestions: [] } : [],
-  }))
+  let session = null
+  globalThis.fetch = jest.fn(async url => {
+    if (url.endsWith('/auth/login')) session = account
+    if (url.endsWith('/auth/logout')) session = null
+    return {
+      ok: true,
+      json: async () => url.endsWith('/auth/me') || url.endsWith('/auth/login') ? { user: session } :
+        url.endsWith('/deck') ? { studyCart: [], customQuestions: [] } : [],
+    }
+  })
   render(<MemoryRouter><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>)
   fireEvent.change(await screen.findByLabelText('Email Address'), { target: { value: account.email } })
   fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'example123' } })
@@ -77,3 +81,17 @@ test('login reveals navigation and logout returns to login screen', async () => 
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
 })
 
+
+test('login cannot display navigation when the browser session is missing', async () => {
+  const account = { id: '3', email: 'student@example.com', user_metadata: { full_name: 'Student' } }
+  globalThis.fetch = jest.fn(async url => ({
+    ok: true,
+    json: async () => url.endsWith('/auth/login') ? { user: account } : { user: null },
+  }))
+  render(<MemoryRouter><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></MemoryRouter>)
+  fireEvent.change(await screen.findByLabelText('Email Address'), { target: { value: account.email } })
+  fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'example123' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign In to QuizMaster' }))
+  await screen.findByText(/could not establish your login session/i)
+  expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+})
